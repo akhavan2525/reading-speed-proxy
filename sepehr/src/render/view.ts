@@ -9,7 +9,7 @@ import { AIR, LOOK, PlaneShadow, R as RU, realMaterial } from './real';
 import { Blueprint, materialSet, jetSet, groundSet, rotatePart, quadGeometry, loft, type MatSet, type Model } from '../models/kit';
 import { f35Blueprint } from '../models/f35';
 import { mig29Blueprint } from '../models/mig29';
-import { radarBlueprint, commandBlueprint, launcherBlueprint, depotBlueprint, tankBlueprint, missileQuads } from '../models/objects';
+import { radarBlueprint, aaaBlueprint, spaagBlueprint, cargoBlueprint, towerBlueprint, srRadarBlueprint, srLauncherBlueprint, commandBlueprint, launcherBlueprint, depotBlueprint, tankBlueprint, missileQuads } from '../models/objects';
 import { STORE_SLOTS, type GroundUnit, type Missile, type Plane } from '../combat/entities';
 import { missileType } from '../combat/missile';
 import { MOODS, PAINTS, type PALETTE } from '../data/palette';
@@ -64,8 +64,8 @@ export class PlaneVisual {
   shift(d: THREE.Vector3) { this.tips.forEach(t => t.shift(d)); this.smoke?.shift(d); }
 }
 const v2 = new THREE.Vector3(), v3b = new THREE.Vector3();
-let _m: THREE.BufferGeometry, _p: THREE.BufferGeometry, _b: THREE.BufferGeometry, _h: THREE.BufferGeometry;
-const missileGeo = () => _m ??= quadGeometry(missileQuads(3, 0.07)), hawkGeo = () => _h ??= quadGeometry(missileQuads(5, 0.18));
+let _m: THREE.BufferGeometry, _p: THREE.BufferGeometry, _b: THREE.BufferGeometry, _h: THREE.BufferGeometry, _s: THREE.BufferGeometry;
+const missileGeo = () => _m ??= quadGeometry(missileQuads(3, 0.07)), hawkGeo = () => _h ??= quadGeometry(missileQuads(5, 0.18)), spearGeo = () => _s ??= quadGeometry(missileQuads(1.9, 0.09));
 const plumeGeo = () => _p ??= quadGeometry(loft([{ z: 0, w: 1, h: 1 }, { z: 0.2, w: 1.08, h: 1.08 }, { z: 0.6, w: 0.66, h: 0.66 }, { z: 1, w: 0.03, h: 0.03 }], 18, 0.055));
 const boomGeo = () => _b ??= quadGeometry(loft([{ z: -1.5, w: 2.2, h: 2.2 }, { z: 0.5, w: 6.2, h: 6.2 }, { z: 2.6, w: 8, h: 8 }], 40, 0.4));
 /** شعلهٔ اگزوز: آبی، بنفش، نارنجی، با حلقه‌های موج ضربه‌ای */
@@ -93,12 +93,12 @@ export class View {
   constructor(readonly engine: Engine, readonly sim: Sim, readonly q: Quality, readonly pal: typeof PALETTE, scheme: { body: string; wing: string; paint: string }, mood: keyof typeof MOODS, public shakeScale: number, public flashScale: number) {
     const real = LOOK.real; G.uReal.value = real ? 1 : 0; engine.setLook(real, AIR[mood].expo); this.shadow = real && q.shadow ? new PlaneShadow() : null; RU.uShOn.value = 0;
     this.mOwn = real ? realMaterial('store', '#c9ccce', { heat: 0.8 }) : wireMaterial('#ffffff', { heat: 0.8 }); this.mFoe = real ? realMaterial('store', '#d8d4c8', { heat: 0.8 }) : wireMaterial('#ff9a8a', { heat: 0.8, gain: 1.4 });
-    const W = engine.world; W.clear(); this.origin.copy(sim.player.pos).round(); this.fx = new Effects(q, sim.hf); this.terrain = new Terrain(MISSION.terrain, q.cells, q.split, q.view); this.sky = new Sky(q.clouds, 11); this.sky.setMood(mood); this.terrain.setMood(MOODS[mood], this.sky.sun); G.uFog.value = 1.15 / q.view * 1.9 * (real ? 0.8 : 1);
-    this.scenery = new Scenery(sim.hf, sim.buildings, q.trees); W.add(this.sky.group, this.terrain.group, this.scenery.group, this.fx.group);
+    const W = engine.world; W.clear(); this.origin.copy(sim.player.pos).round(); this.fx = new Effects(q, sim.hf); this.terrain = new Terrain(MISSION.terrain, q.cells, q.split, q.view, q.treeFar); this.sky = new Sky(q.clouds, 11); this.sky.setMood(mood); this.terrain.setMood(MOODS[mood], this.sky.sun); G.uFog.value = 1.15 / q.view * 1.9 * (real ? 0.8 : 1);
+    this.scenery = new Scenery(engine.renderer, sim.hf, sim.buildings, q); W.add(this.sky.group, this.terrain.group, this.scenery.group, this.fx.group);
     this.own = scheme; for (const p of sim.planes) this.addPlane(p);
-    const mk = { radar: radarBlueprint, command: commandBlueprint, launcher: launcherBlueprint, depot: depotBlueprint, tank: tankBlueprint }, bps = new Map<string, Blueprint>();
-    for (const g of sim.ground) { const mats = real ? groundSet() : materialSet(pal.danger, pal.danger, '#ffffff'); mats.wing.uniforms.uGain.value = 1.25; for (const m of Object.values(mats)) m.uniforms.uHeat.value = g.role === 'depot' ? 0.45 : 0.75; const bp = bps.get(g.role) ?? bps.set(g.role, mk[g.role]()).get(g.role)!; const m = bp.build(mats); m.group.rotation.y = g.heading; if (real) { const h = (x: number, z: number) => sim.hf.ground(g.pos.x + x, g.pos.z + z), n = new THREE.Vector3(h(-5, 0) - h(5, 0), 10, h(0, -5) - h(0, 5)).normalize(); m.group.quaternion.premultiply(q0.setFromUnitVectors(Y, n)); } W.add(m.group); const ms: THREE.Mesh[] = [];
-      if (g.role === 'launcher') { const r = m.parts.get('rails')!.mesh; for (const x of [-1.1, 0, 1.1]) { const e = new THREE.Mesh(hawkGeo(), mats.store); e.position.set(x, 1.28, -0.4); r.add(e); ms.push(e); } } this.units.push({ m, g, missiles: ms, mats, dead: false }); }
+    const mk = { radar: radarBlueprint, command: commandBlueprint, launcher: launcherBlueprint, depot: depotBlueprint, tank: tankBlueprint, aaa: aaaBlueprint, spaag: spaagBlueprint, truck: cargoBlueprint, tower: towerBlueprint, 'crotale-radar': srRadarBlueprint, 'crotale-launcher': srLauncherBlueprint } as Record<string, () => Blueprint>, bps = new Map<string, Blueprint>();
+    for (const g of sim.ground) { const mats = real ? groundSet() : materialSet(pal.danger, pal.danger, '#ffffff'); mats.wing.uniforms.uGain.value = 1.25; for (const m of Object.values(mats)) m.uniforms.uHeat.value = g.role === 'depot' ? 0.45 : 0.75; const bp = bps.get(g.model) ?? bps.set(g.model, mk[g.model]()).get(g.model)!; const m = bp.build(mats); m.group.rotation.y = g.heading; if (real) { const h = (x: number, z: number) => sim.hf.ground(g.pos.x + x, g.pos.z + z), n = new THREE.Vector3(h(-5, 0) - h(5, 0), 10, h(0, -5) - h(0, 5)).normalize(); m.group.quaternion.premultiply(q0.setFromUnitVectors(Y, n)); } W.add(m.group); const ms: THREE.Mesh[] = [];
+      if (g.model === 'launcher') { const r = m.parts.get('rails')!.mesh; for (const x of [-1.1, 0, 1.1]) { const e = new THREE.Mesh(hawkGeo(), mats.store); e.position.set(x, 1.28, -0.4); r.add(e); ms.push(e); } } this.units.push({ m, g, missiles: ms, mats, dead: false }); }
     this.tgpRT = new THREE.WebGLRenderTarget(q.tgp[0], q.tgp[1], { samples: q.msaa ? 4 : 0, type: THREE.HalfFloatType }); this.wire(); this.look.set(0, 0, -1).applyQuaternion(sim.player.quat); this.aim.copy(this.look);
   }
   private own: { body: string; wing: string; paint: string }; private shadow: PlaneShadow | null;
@@ -109,9 +109,10 @@ export class View {
     b.on('spawn', d => this.addPlane(d.plane));
     b.on('explosion', d => this.fx.explosion(d.kind, this.rel(d.pos), d.vel, d.pos.distanceTo(this.camPos), this.origin));
     b.on('hit', d => this.fx.hit(this.rel(d.pos), d.vel)); b.on('dust', d => { if (d.pos.distanceTo(this.camPos) < 6000) this.fx.dust(this.rel(d.pos), d.water); });
+    b.on('flak', d => { v.copy(d.pos).sub(this.origin); this.flash.push({ p: v.clone(), t: 0.06 }); });
     b.on('building', d => this.scenery.collapse(d.q));
     b.on('damage', d => { if (d.p === this.sim.player) { this.hitFlash = 1; this.fx.shake = Math.max(this.fx.shake, 0.6); } });
-    b.on('launch', d => { if (d.m.owner === this.sim.player) this.missileCam ??= d.m; if (d.m.typeId === 'hawk') for (let i = 0; i < 40; i++) this.fx.dust(this.rel(d.m.pos), false); });
+    b.on('launch', d => { if (d.m.owner === this.sim.player) this.missileCam ??= d.m; if (d.m.typeId === 'hawk' || d.m.typeId === 'crotale') for (let i = 0; i < 40; i++) this.fx.dust(this.rel(d.m.pos), false); });
     b.on('kill', d => {
       const p = d.p as Plane, vis = this.planes.get(p.id); if (!vis) return; vis.root.visible = false; const pos = this.rel(p.pos), boost = d.by === 'terrain' ? 0.12 : 0.75;
       for (const e of blueprint(p.typeId, this.q.detail * 0.55).debris()) { const m = new THREE.Mesh(e.g, vis.mats[e.ch]); m.quaternion.copy(p.quat); v.copy(e.c).applyQuaternion(p.quat); const out = v.clone().normalize().multiplyScalar(14 + Math.random() * 30); if (d.by === 'terrain') out.y = Math.abs(out.y) + 18; this.fx.addDebris(m, v.add(pos), out.add(w.copy(p.vel).multiplyScalar(boost)), 1, 7 + Math.random() * 4, true); }
@@ -122,27 +123,31 @@ export class View {
 
   private rebase() { const c = this.sim.player.pos; if (c.distanceTo(this.origin) < 4000) return; const n = c.clone().round(), d = n.clone().sub(this.origin); this.origin.copy(n); this.fx.shift(d); for (const p of this.planes.values()) p.shift(d); for (const m of this.missiles.values()) m.trail.shift(d); for (const t of this.decoys.values()) t.shift(d); }
   /** پیش از شروع، تکه‌های نزدیک زمین آماده می‌شوند */
-  preload() { this.camPos.copy(this.sim.player.pos); this.terrain.update(this.camPos, this.origin); return this.terrain.pending; }
+  preload() { this.camPos.copy(this.sim.player.pos); this.terrain.update(this.camPos, this.origin); this.scenery.update(this.camPos, this.origin); return this.terrain.pending + this.scenery.pending; }
 
   private updateCamera(p: Plane, pos: THREE.Vector3, quat: THREE.Quaternion, dt: number) {
     const cam = this.engine.camera, dead = !p.alive, sh = this.fx.shake * this.shakeScale, t = G.uTime.value; let fov = 62;
     if (this.missileCam && !this.missileCam.alive) { this.mcHold += dt; if (this.mcHold > 1.6) { this.missileCam = null; this.mcHold = 0; } }
+    // شتاب صاف‌شده: دوربین بیرونی مثل بازوی فنری از هواپیما عقب می‌ماند؛ نزدیک زمین و کوه هوا ناآرام‌تر است
+    if (dt > 0) { v.copy(p.vel).sub(this.pv).divideScalar(Math.max(dt, 1 / 120)); if (v.length() > 160) v.setLength(160); this.acc.lerp(v, 1 - Math.exp(-dt * 9)); this.pv.copy(p.vel); this.lag.lerp(v.copy(this.acc).multiplyScalar(-0.042).clampLength(0, 4.2), 1 - Math.exp(-dt * 4)); const low = clamp(1 - (pos.y - this.sim.hf.ground(pos.x, pos.z)) / 900); this.rough = damp(this.rough, (0.12 + 0.88 * low * low) * smooth(110, 330, p.speed) * (0.55 + 0.45 * Math.sin(t * 0.7) * Math.sin(t * 1.9 + 2)), 2, dt); }
     let mode = this.mode; if (mode === 'missile' && !this.missileCam) mode = this.prevMode === 'missile' ? 'chase' : this.prevMode; if (dead) mode = 'cinematic';
     const tgt = this.lookTarget && p.target?.alive ? p.target : null;
     if (mode === 'cockpit') {
       if (tgt) { v.copy(tgt.pos).sub(pos).normalize().applyQuaternion(q.copy(quat).invert()); this.head.yaw = damp(this.head.yaw, clamp(Math.atan2(-v.x, -v.z), -2.5, 2.5), 9, dt); this.head.pitch = damp(this.head.pitch, clamp(Math.asin(v.y), -0.9, 1.4), 9, dt); }
       else if (!this.freeLook) { this.head.yaw = damp(this.head.yaw, 0, 8, dt); this.head.pitch = damp(this.head.pitch, -this.seeThrough * 0.55, 8, dt); }
-      this.headQuat.setFromEuler(new THREE.Euler(this.head.pitch, this.head.yaw, 0, 'YXZ')); this.bob.lerp(v.set(-p.rate.z * 0.006, -(p.g - 1) * 0.0045, p.ab * 0.012), 1 - Math.exp(-dt * 7));
+      const free = tgt || this.freeLook ? 0 : 1, pull = clamp((p.g - 1.6) / 7);                    // نگاه خلبان کمی به داخل گردش می‌رود و سر با جی پایین می‌نشیند
+      this.lean = damp(this.lean, free * pull * 0.11, 3.5, dt); this.tilt = damp(this.tilt, free * clamp(p.rate.z * 0.035, -0.07, 0.07), 5, dt); this.headQuat.setFromEuler(new THREE.Euler(this.head.pitch + this.lean, this.head.yaw, this.tilt, 'YXZ'));
+      v.set(-p.rate.z * 0.011 - p.beta * 0.05, -(p.g - 1) * 0.0068, clamp(this.acc.dot(w.set(0, 0, -1).applyQuaternion(quat)) * 0.0022, -0.03, 0.03) + p.ab * 0.008); for (let k = 0; k < 2; k++) { const h = Math.min(dt, 0.05) / 2; this.bobV.addScaledVector(w.copy(v).sub(this.bob), 150 * h).multiplyScalar(Math.exp(-h * 13)); this.bob.addScaledVector(this.bobV, h); }
       this.camPos.set(0, 0.98, -3.75).applyQuaternion(quat).add(pos); this.camQuat.copy(quat).multiply(this.headQuat);
-      const rumble = (p.ab * 0.0009 + smooth(0.18, 0.4, p.alpha) * 0.004 + smooth(0.9, 0.98, p.mach) * (1 - smooth(0.98, 1.06, p.mach)) * 0.003 + (p.firing && !p.gunLocked && p.rounds > 0 ? 0.0022 : 0) + sh * 0.012) * this.shakeScale;
+      fov = 61 + p.ab * 2 + smooth(140, 430, p.speed) * 5; const rumble = (p.ab * 0.0009 + this.rough * 0.0015 + smooth(0.18, 0.4, p.alpha) * 0.004 + smooth(0.9, 0.98, p.mach) * (1 - smooth(0.98, 1.06, p.mach)) * 0.003 + (p.firing && !p.gunLocked && p.rounds > 0 ? 0.0022 : 0) + sh * 0.012) * this.shakeScale;
       q.setFromEuler(new THREE.Euler(Math.sin(t * 71) * rumble + Math.sin(t * 43) * rumble, Math.sin(t * 57 + 1) * rumble, Math.sin(t * 38) * rumble * 1.5)); this.camQuat.multiply(q);
       this.engine.cockpitCam.position.copy(this.bob).add(v.set(Math.sin(t * 61) * rumble * 0.7, Math.sin(t * 83) * rumble * 0.7, 0)); this.engine.cockpitCam.quaternion.copy(this.headQuat);
     } else if (mode === 'chase') {
       if (tgt) v.copy(tgt.pos).sub(pos).normalize(); else if (this.freeLook) v.set(0, 0, -1).applyEuler(new THREE.Euler(this.head.pitch, this.head.yaw, 0, 'YXZ')).applyQuaternion(q.setFromAxisAngle(Y, Math.atan2(-p.vel.x, -p.vel.z))); else { v.copy(this.aim).lerp(w.copy(p.vel).normalize(), 0.35).normalize(); this.head.yaw = this.head.pitch = 0; }
       this.look.lerp(v, 1 - Math.exp(-dt * (tgt || this.freeLook ? 9 : 5.5))).normalize(); if (Math.abs(this.look.y) > 0.985) this.look.y *= 0.985, this.look.normalize();
-      const D = 23 + p.ab * 3.5 + smooth(150, 420, p.speed) * 3; w.set(0, 1, 0).applyQuaternion(quat); this.camPos.copy(pos).addScaledVector(this.look, -D).addScaledVector(Y, 4.6).addScaledVector(w, 1.2);
-      cam.up.set(0, 1, 0).lerp(w, 0.12).normalize(); m4.lookAt(ZERO, this.look, cam.up); this.camQuat.setFromRotationMatrix(m4); fov = 60 + p.ab * 6;
-      q.setFromEuler(new THREE.Euler(Math.sin(t * 47) * sh * 0.02, Math.sin(t * 39 + 2) * sh * 0.02, Math.sin(t * 31) * sh * 0.02 + p.ab * Math.sin(t * 66) * 0.0007 * this.shakeScale)); this.camQuat.multiply(q);
+      const D = 23 + p.ab * 3.5 + smooth(150, 420, p.speed) * 3; w.set(0, 1, 0).applyQuaternion(quat); this.camPos.copy(pos).addScaledVector(this.look, -D).addScaledVector(Y, 4.6).addScaledVector(w, 1.2).add(this.lag);
+      this.upv.lerp(v2.set(0, 1, 0).lerp(w, 0.3).normalize(), 1 - Math.exp(-dt * 3.2)).normalize(); cam.up.copy(this.upv); m4.lookAt(ZERO, this.look, cam.up); this.camQuat.setFromRotationMatrix(m4); fov = 57 + p.ab * 5 + smooth(140, 430, p.speed) * 9;
+      q.setFromEuler(new THREE.Euler(Math.sin(t * 47) * sh * 0.02, Math.sin(t * 39 + 2) * sh * 0.02, Math.sin(t * 31) * sh * 0.02 + (p.ab * 0.0007 + this.rough * 0.0016) * Math.sin(t * 66) * this.shakeScale)); this.camQuat.multiply(q);
     } else if (mode === 'orbit') {
       const a = this.orbit; w.copy(p.vel).setY(0).normalize(); v2.crossVectors(w, Y); this.camPos.copy(pos).addScaledVector(w, Math.cos(a.yaw) * a.dist * Math.cos(a.pitch)).addScaledVector(v2, Math.sin(a.yaw) * a.dist * Math.cos(a.pitch)).addScaledVector(Y, Math.sin(a.pitch) * a.dist); m4.lookAt(this.camPos, v.copy(pos).addScaledVector(v3b.crossVectors(v2.copy(pos).sub(this.camPos).normalize(), Y), a.shift), Y); this.camQuat.setFromRotationMatrix(m4); fov = 42;
     } else if (mode === 'missile') {
@@ -156,6 +161,7 @@ export class View {
     this.active = mode; if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = mode === 'cinematic' ? fov : damp(cam.fov, fov, 6, dt); cam.updateProjectionMatrix(); }
     cam.position.copy(this.camPos).sub(this.origin); cam.quaternion.copy(this.camQuat); cam.updateMatrixWorld();
   }
+  private pv = new THREE.Vector3(); private acc = new THREE.Vector3(); private lag = new THREE.Vector3(); private upv = new THREE.Vector3(0, 1, 0); private bobV = new THREE.Vector3(); private lean = 0; private tilt = 0; private rough = 0;
   active: CameraMode = 'cockpit'; orbit = { yaw: 0.6, pitch: 0.3, dist: 30, shift: 0 };
 
   /** alpha سهم درون‌یابی بین دو گام شبیه‌سازی */
@@ -165,17 +171,19 @@ export class View {
     this.fx.group.userData.cam = this.engine.camera.position; const B = this.fx.beams; B.begin();
     for (const p of s.planes) {
       const vis = this.planes.get(p.id); if (!vis) continue; if (!p.alive) { vis.root.visible = false; continue; }
-      const pos = tp.lerpVectors(p.ppos, p.pos, alpha), qt = tq.slerpQuaternions(p.pquat, p.quat, alpha), d = pos.distanceTo(this.camPos); vis.root.position.copy(pos).sub(O); vis.root.quaternion.copy(qt);
+      const pos = tp.lerpVectors(p.ppos, p.pos, alpha), qt = tq.slerpQuaternions(p.pquat, p.quat, alpha), d = pos.distanceTo(this.camPos); vis.root.position.copy(pos).sub(O); vis.root.quaternion.copy(qt); if (p === pl && this.active !== 'orbit' && this.active !== 'cockpit') { const k = this.rough * 0.011 + smooth(0.2, 0.42, p.alpha) * 0.012, t = G.uTime.value; vis.root.quaternion.multiply(q.setFromEuler(eul.set(Math.sin(t * 7.3) * Math.sin(t * 2.9) * k, 0, Math.sin(t * 5.1 + 1) * Math.sin(t * 3.3) * k * 1.8, 'XYZ'))); }
       const far = p === pl ? 1 : 1 + clamp((d - 500) / 2600) * 1.3; vis.root.scale.setScalar(far); const ck = p === pl && this.active === 'cockpit'; vis.pose(p, d / far, ck); if (!paused) vis.effects(p, this.fx, O, vis.root.position, qt, d, ck);
     }
     for (const u of this.units) {
       u.m.group.position.copy(u.g.pos).sub(O); u.m.group.position.y = s.hf.ground(u.g.pos.x, u.g.pos.z) - O.y; if (u.dead) { if (Math.random() < simDt * 14) this.fx.sparkTrail(v.copy(u.m.group.position).addScaledVector(Y, 2), w.set(4, 14, 2), 2, 3); continue; }
-      if (u.g.role === 'radar') rotatePart(u.m, 'antenna', s.sam.track >= 1 ? Math.atan2(-(ipos.x - u.g.pos.x), -(ipos.z - u.g.pos.z)) - u.g.heading : L * 1.9);
-      if (u.g.role === 'launcher') { v.copy(ipos).sub(u.g.pos); const tr = s.sam.track > 0.4; const e = u.m.parts.get('rails')!.mesh, yaw = tr ? Math.atan2(-v.x, -v.z) - u.g.heading : Math.sin(L * 0.2 + u.g.id) * 0.8, el = tr ? clamp(Math.atan2(v.y, Math.hypot(v.x, v.z)), 0.25, 1.2) : 0.35; eul.set(el, yaw, 0, 'YXZ'); e.quaternion.slerp(q.setFromEuler(eul), 1 - Math.exp(-simDt * 2)); u.missiles.forEach((m, i) => { m.visible = i < u.g.rails; }); }
+      const S = s.sams.find(q => q.radar === u.g || q.launchers.includes(u.g)); if (u.g.vel.lengthSq() > 1) { const n = tn.set(s.hf.ground(u.g.pos.x - 4, u.g.pos.z) - s.hf.ground(u.g.pos.x + 4, u.g.pos.z), 8, s.hf.ground(u.g.pos.x, u.g.pos.z - 4) - s.hf.ground(u.g.pos.x, u.g.pos.z + 4)).normalize(); u.m.group.quaternion.setFromUnitVectors(Y, n).multiply(q.setFromAxisAngle(Y, u.g.heading)); if (Math.random() < simDt * 9 && u.m.group.position.distanceTo(this.engine.camera.position) < 3500) this.fx.dust(v.copy(u.m.group.position), false); }
+      if (u.g.role === 'aaa') { const a = u.g.aim, yaw = Math.atan2(-a.x, -a.z) - u.g.heading; rotatePart(u.m, 'turret', yaw); rotatePart(u.m, 'antenna', L * 5); u.m.parts.get('guns')?.mesh.quaternion.setFromEuler(eul.set(Math.asin(clamp(a.y, -0.1, 1)), yaw, 0, 'YXZ')); }
+      if (u.g.role === 'radar') rotatePart(u.m, 'antenna', (S?.track ?? 0) >= 1 ? Math.atan2(-(ipos.x - u.g.pos.x), -(ipos.z - u.g.pos.z)) - u.g.heading : L * 1.9);
+      if (u.g.role === 'launcher') { v.copy(ipos).sub(u.g.pos); const tr = (S?.track ?? 0) > 0.4; const e = u.m.parts.get('rails')!.mesh, yaw = tr ? Math.atan2(-v.x, -v.z) - u.g.heading : Math.sin(L * 0.2 + u.g.id) * 0.8, el = tr ? clamp(Math.atan2(v.y, Math.hypot(v.x, v.z)), 0.25, 1.2) : 0.35; eul.set(el, yaw, 0, 'YXZ'); e.quaternion.slerp(q.setFromEuler(eul), 1 - Math.exp(-simDt * 2)); u.missiles.forEach((m, i) => { m.visible = i < u.g.rails; }); }
     }
     const seen = new Set<number>();
     for (const m of s.missiles) {
-      seen.add(m.id); let e = this.missiles.get(m.id); if (!e) { const T = missileType(m), mesh = new THREE.Mesh(T.length > 4 ? hawkGeo() : missileGeo(), m.side === 'own' ? this.mOwn : this.mFoe); this.engine.world.add(mesh); e = { mesh, trail: new Trail(this.fx, TRAIL.missile) }; this.missiles.set(m.id, e); }
+      seen.add(m.id); let e = this.missiles.get(m.id); if (!e) { const T = missileType(m), mesh = new THREE.Mesh(T.length > 4 ? hawkGeo() : m.typeId === 'spear3' ? spearGeo() : missileGeo(), m.side === 'own' ? this.mOwn : this.mFoe); this.engine.world.add(mesh); e = { mesh, trail: new Trail(this.fx, TRAIL.missile) }; this.missiles.set(m.id, e); }
       const pos = tp.lerpVectors(m.ppos, m.pos, alpha), d = pos.distanceTo(this.camPos); e.mesh.position.copy(pos).sub(O); e.mesh.quaternion.copy(m.quat); e.mesh.scale.setScalar(1 + clamp((d - 100) / 1500) * 2.5);
       v.set(0, 0, 1.6).applyQuaternion(m.quat).add(e.mesh.position); e.trail.emit(v, m.burning); if (m.burning) { const f = 0.8 + Math.random() * 0.4; B.glow(v, 2.4 * f, 1.6 * f, 0.95 * f, 0.45 * f); w.set(0, 0, 7 * f).applyQuaternion(m.quat).add(v); B.beam(w, v, 0.35, 1.5, 0.7, 0.2); }
     }
@@ -183,13 +191,15 @@ export class View {
     const ds = new Set<number>();
     for (const d of s.decoys) { ds.add(d.id); v.lerpVectors(d.ppos, d.pos, alpha).sub(O); if (d.chaff) { if (d.age < 0.05 || Math.random() < 0.5) for (let i = 0; i < 3; i++) this.fx.particles.add(v, w.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26).add(d.vel), 1.4, 2.5, 2, 0.05, 0.03, 1, 0.5, 0.75, 0.85); continue; } let t = this.decoys.get(d.id); if (!t) this.decoys.set(d.id, t = new Trail(this.fx, TRAIL.flare)); t.emit(v); const k = clamp(1.4 - d.age / d.life) * (0.8 + Math.random() * 0.4) * lerp(0.5, 1, this.flashScale); B.glow(v, 3.2, 1.7 * k, 1.25 * k, 0.6 * k); }
     for (const id of this.decoys.keys()) if (!ds.has(id)) this.decoys.delete(id);
-    for (const b of s.bullets) if (b.alive) { v.lerpVectors(b.ppos, b.pos, alpha).sub(O); w.copy(b.vel).multiplyScalar(-Math.min(0.016, b.age)).add(v); if (b.side === 'own') B.beam(w, v, 0.09, 1.6, 1.25, 0.45); else B.beam(w, v, 0.09, 1.7, 0.5, 0.3); }
+    for (const b of s.bullets) if (b.alive) { v.lerpVectors(b.ppos, b.pos, alpha).sub(O); w.copy(b.vel).multiplyScalar(-Math.min(0.016, b.age)).add(v); if (b.side === 'own') B.beam(w, v, 0.09, 1.6, 1.25, 0.45); else if (b.owner) B.beam(w, v, 0.09, 1.7, 0.5, 0.3); else { w.copy(b.vel).multiplyScalar(-Math.min(0.03, b.age)).add(v); B.beam(w, v, 0.22, 1.9, 0.75, 0.22); } }
     if (pl.alive && pl.firing && !pl.gunLocked && pl.rounds > 0 && this.active !== 'cockpit') { v.set(-0.9, 0.5, -4.4).applyQuaternion(iquat).add(ipos).sub(O); B.glow(v, 1.6 * Math.random() + 0.6, 1.5, 1.1, 0.5); }
+    for (const f of this.flash) { B.glow(f.p, 2.6, 2.4, 1.5, 0.55); f.t -= simDt; } this.flash = this.flash.filter(f => f.t > 0);
     // ذرات معلق نزدیک دوربین: حس سرعت
     if (!paused && this.active !== 'cinematic' && this.active !== 'orbit' && pl.speed > 120) for (let i = 0; i < 3; i++) { v.set((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 100, -170 - Math.random() * 60).applyQuaternion(this.camQuat).add(this.engine.camera.position); B.beam(v, w.copy(pl.vel).multiplyScalar(-0.012).add(v), 0.02, 0.08, 0.13, 0.16); }
     B.end(); this.fx.update(simDt, O); this.terrain.update(this.camPos, O); this.scenery.update(this.camPos, O); this.sky.update(O, this.camPos); RU.uOrigin.value.copy(O); const me = this.planes.get(pl.id); if (this.shadow && me) this.shadow.render(this.engine.renderer, this.engine.world, me.root.position, pl.alive && this.active !== 'cockpit');
     const gr = this.engine.grade.uniforms; this.black = damp(this.black, pl.alive ? smooth(6.6, 9.4, pl.g) * 0.62 : 0, pl.g > 6 ? 0.55 : 1.6, simDt); this.red = damp(this.red, pl.alive ? smooth(-1.4, -3, pl.g) : 0, 2, simDt); this.hitFlash *= Math.exp(-simDt * 3.5); const demo = this.active === 'orbit' ? 0 : 1; gr.uBlack.value = this.black * demo; gr.uRed.value = this.red * demo; gr.uHit.value = this.hitFlash * this.flashScale;
   }
+  private flash: { p: THREE.Vector3; t: number }[] = [];
   private mOwn: WireMat; private mFoe: WireMat;
 
   /** دوربین هدف‌گیری: رندر دوم و واقعی همان صحنه با بزرگ‌نمایی، نه تصویر ثابت */
@@ -204,4 +214,4 @@ export class View {
   cycleCamera() { const o: CameraMode[] = this.missileCam ? ['cockpit', 'chase', 'cinematic', 'missile'] : ['cockpit', 'chase', 'cinematic']; this.prevMode = this.mode; this.mode = o[(o.indexOf(this.mode) + 1) % o.length]; this.cineT = 0; this.look.copy(this.aim); }
   dispose() { this.terrain.dispose(); this.sky.dispose(); this.scenery.dispose(); this.fx.dispose(); this.tgpRT.dispose(); this.shadow?.dispose(); this.engine.world.clear(); }
 }
-const ZERO = new THREE.Vector3(), m4 = new THREE.Matrix4(), ipos = new THREE.Vector3(), iquat = new THREE.Quaternion(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), eul = new THREE.Euler();
+const ZERO = new THREE.Vector3(), m4 = new THREE.Matrix4(), ipos = new THREE.Vector3(), iquat = new THREE.Quaternion(), tp = new THREE.Vector3(), tq = new THREE.Quaternion(), eul = new THREE.Euler(), tn = new THREE.Vector3();

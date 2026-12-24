@@ -9,6 +9,7 @@ export type Effect = { type: 'submunitions'; count: number; releaseM: number; sp
 export const ARSENAL: Record<string, Weapon> = {
   aim9x: { name: 'AIM-9X', kind: 'aam-ir', massKg: 85, platforms: ['f35', 'f22', 'f16', 'fa18e', 'f15e'], nations: ['US', 'NATO'], ready: true },
   r73: { name: 'R-73', kind: 'aam-ir', massKg: 105, platforms: ['mig29', 'su35', 'su25', 'su24', 'yak130'], nations: ['RU', 'IR'], ready: true },
+  spear3: { name: 'SPEAR 3', kind: 'agm', massKg: 100, platforms: ['f35', 'typhoon'], nations: ['NATO'], ready: true },
   aim120: { name: 'AIM-120', kind: 'aam-radar', massKg: 160, platforms: ['f35', 'f22', 'f16', 'fa18e', 'f15e', 'typhoon'], nations: ['US', 'NATO'] },
   aim54: { name: 'AIM-54', kind: 'aam-radar', massKg: 470, platforms: ['f14'], nations: ['IR', 'US'] },
   meteor: { name: 'متئور', kind: 'aam-radar', massKg: 190, platforms: ['rafale', 'typhoon'], nations: ['NATO'] },
@@ -34,8 +35,8 @@ export const ARSENAL: Record<string, Weapon> = {
 };
 export const canCarry = (platform: string, weapon: string) => ARSENAL[weapon]?.platforms.includes(platform) ?? false;
 /** آرایش‌های آمادهٔ F-35: پنهان‌کاری در برابر تعداد موشک */
-export const LOADOUTS: Record<string, { name: string; hint: string; external: number; internal: number }> = {
-  stealth: { name: 'پنهان‌کار', hint: '۴ موشک داخل محفظه. رادار از فاصلهٔ خیلی کمتری تو را می‌بیند.', external: 0, internal: 4 },
-  heavy: { name: 'سنگین', hint: '۶ موشک. دو موشک زیر بال، هواپیما را برای رادار آشکارتر می‌کند.', external: 2, internal: 4 },
+export const LOADOUTS: Record<string, { name: string; hint: string; external: number; internal: number; agm: number }> = {
+  stealth: { name: 'پنهان‌کار', hint: '۴ موشک هوایی و ۸ موشک زمینی، همه داخل محفظه. رادار از فاصلهٔ خیلی کمتری تو را می‌بیند.', external: 0, internal: 4, agm: 8 },
+  heavy: { name: 'سنگین', hint: '۸ موشک هوایی و ۱۰ موشک زمینی. چهار موشک زیر بال، هواپیما را برای رادار آشکارتر می‌کند.', external: 4, internal: 4, agm: 10 },
 };
 export type AircraftKey = keyof typeof AIRCRAFT;

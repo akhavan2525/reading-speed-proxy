@@ -6,7 +6,7 @@ import { Sim } from '../src/combat/sim'; import { DIFFICULTY } from '../src/data
 function duel(kind: string, react: string, n = 60) {
   let hits = 0;
   for (let i = 0; i < n; i++) {
-    const s = new Sim({ ...DIFFICULTY.normal, damage: 0.01, enemies: 1 }, 100 + i), p = s.player; s.planes.length = 1; s.sam.radar.alive = false;
+    const s = new Sim({ ...DIFFICULTY.normal, damage: 0.01, enemies: 1 }, 100 + i), p = s.player; s.planes.length = 1; s.sams.forEach(q => { q.radar.alive = false; }); s.flak.off = true;
     p.pos.set(i * 20, 4500, 12000); p.vel.set(0, 0, -270); p.ctrl.throttle = 0.7;
     const from = p.pos.clone().add(new Vector3(((i * 37) % 11 - 5) * 220, -100 + i * 5, 2600 * (i % 3 ? 1 : -1))), dir = p.pos.clone().sub(from).normalize();
     const e = createPlane('mig29', 'enemy', from, 0, 250); const m = createMissile(kind, 'enemy', e, p, from, dir.clone().multiplyScalar(260), dir, s.rng); s.launch(m);
@@ -39,7 +39,7 @@ test('هوش مصنوعی به کوه نمی‌خورد، شلیک می‌کند
   for (const lv of ['easy', 'normal', 'hard', 'nightmare']) {
     let dmg = 0, launches = 0, decoys = 0; const states = new Set<string>();
     for (let seed = 0; seed < 5; seed++) {
-      const s = new Sim({ ...DIFFICULTY[lv], limited: false, damage: 0.0001 }, seed + 1), p = s.player; s.sam.radar.alive = false; s.alerted = true; p.pos.set(500, 2600, -3000); p.missiles = 0;
+      const s = new Sim({ ...DIFFICULTY[lv], limited: false, damage: 0.0001 }, seed + 1), p = s.player; s.sams.forEach(q => { q.radar.alive = false; }); s.flak.off = true; s.alerted = true; p.pos.set(500, 2600, -3000); p.missiles = 0;
       s.bus.on('kill', k => { if (k.by === 'terrain' && k.p !== p) crashed++; }); s.bus.on('launch', d => { if (d.m.side === 'enemy') launches++; }); s.bus.on('decoy', d => { if (d.d.side === 'enemy') decoys++; }); total += s.enemies().length + 1;
       let shots = 0; for (let k = 0; k < 110 * 60; k++) { const a = k / 60 * 0.09; steer(p, new Vector3(Math.sin(a), k % 1200 < 600 ? 0.12 : -0.1, -Math.cos(a)), 2); p.ctrl.throttle = 0.8; if (k % 900 === 899) { const e = s.enemies()[0]; if (e) { p.missiles = p.external = 1; s.fireMissile(p, e); } } s.step(1 / 60); for (const q of s.pilots.values()) states.add(q.state); shots += s.bullets.filter(b => b.alive && b.side === 'enemy').length ? 1 : 0; }
       dmg += s.stats.damageTaken / 0.0001;
@@ -48,4 +48,12 @@ test('هوش مصنوعی به کوه نمی‌خورد، شلیک می‌کند
   }
   t.diagnostic(JSON.stringify(agg)); t.diagnostic(`برخورد با زمین ${crashed}/${total}`);
   assert.ok(crashed / total <= 0.05); assert.ok(agg.nightmare.dmg > agg.easy.dmg); assert.ok(agg.normal.launches > 0);
+});
+
+test('قفل خودکار: با رسیدن دماغه به هدف، خودش انتخاب و قفل می‌کند و خبر می‌دهد', () => {
+  const s = new Sim({ ...DIFFICULTY.normal, enemies: 1 }, 5), p = s.player, r = s.sam.radar; s.autoLock = true; s.flak.off = true; let said = 0; s.bus.on('locked', () => said++);
+  p.pos.set(r.pos.x, r.pos.y + 3200, r.pos.z + 6000); const at = (v: Vector3) => { const d = v.clone().sub(p.pos).normalize(); p.quat.setFromUnitVectors(new Vector3(0, 0, -1), d); p.vel.copy(d).multiplyScalar(240); };
+  p.target = null; at(p.pos.clone().add(new Vector3(9000, 500, 0))); for (let i = 0; i < 20; i++) s.step(1 / 60); assert.equal(p.target, null);
+  at(r.pos); for (let i = 0; i < 130; i++) { at(r.pos); s.step(1 / 60); }
+  assert.ok(p.target && (p.target as any).kind === 'ground'); assert.ok(p.lock >= 1); assert.equal(said, 1); assert.equal(s.weaponFor(p, p.target).id, 'spear3'); const n = p.agm; assert.ok(s.fireMissile(p, p.target)); for (let i = 0; i < 40; i++) s.step(1 / 60); assert.equal(p.agm, n - 1);
 });

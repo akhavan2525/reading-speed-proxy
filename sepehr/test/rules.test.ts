@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { ARSENAL, canCarry } from '../src/data/arsenal'; import { AIRCRAFT } from '../src/data/aircraft'; import { SaveFiles, isName } from '../electron/saves';
 test('سازگاری سلاح: سنگرشکن سنگین فقط با B-2؛ هر هواپیما فقط سلاح مجاز خودش', () => {
   assert.deepEqual(ARSENAL.gbu57.platforms, ['b2']); for (const p of ['f35', 'f22', 'f15e', 'b52', 'mig29']) assert.ok(!canCarry(p, 'gbu57'));
-  assert.ok(!canCarry('f22', 'gbu28')); assert.ok(canCarry('f14', 'aim54') && !canCarry('f16', 'aim54')); for (const [id, a] of Object.entries(AIRCRAFT)) { assert.ok(canCarry(id, a.missile)); assert.ok(ARSENAL[a.missile].ready); }
+  assert.ok(!canCarry('f22', 'gbu28')); assert.ok(canCarry('f14', 'aim54') && !canCarry('f16', 'aim54')); for (const [id, a] of Object.entries(AIRCRAFT)) { assert.ok(canCarry(id, a.missile)); assert.ok(ARSENAL[a.missile].ready); if (a.agm) assert.ok(canCarry(id, a.agm) && ARSENAL[a.agm].ready); }
 });
 test('ذخیره: پشتیبان، بازیابی فایل خراب، و نام‌های مجاز', async () => {
   const d = await mkdtemp(path.join(tmpdir(), 'sepehr-')), s = new SaveFiles(d); assert.equal((await s.read('slot1')).data, null);

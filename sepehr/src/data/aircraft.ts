@@ -6,8 +6,8 @@ export const AIRCRAFT = {
     aero: { S: 42.7, cd0: 0.0205, k: 0.155, clA: 3.3, aCrit: 24, nMax: 9, nMin: -3, dragRise: 1.7,
       thrustMil: 128000, thrustAB: 195000, rollMax: 210, pitchMax: 42, yawMax: 16, tauRoll: 0.2, tauPitch: 0.22, spool: 1.5 },
     burn: { mil: 2.2, ab: 9.5 },             // کیلوگرم بر ثانیه، فشرده‌شده برای بازی
-    rcs: { clean: 0.05, perStore: 0.045, bay: 0.55, gear: 0.6 },
-    gunRounds: 540, gun: 'gau22', missile: 'aim9x', external: 2, internal: 4, flares: 36,
+    rcs: { clean: 0.05, perStore: 0.024, bay: 0.55, gear: 0.6 },
+    gunRounds: 540, gun: 'gau22', missile: 'aim9x', agm: 'spear3', agmCount: 8, external: 4, internal: 4, flares: 60,
     sensors: { range: 17000, lockCone: 38 },
   },
   mig29: {
@@ -17,7 +17,7 @@ export const AIRCRAFT = {
       thrustMil: 100000, thrustAB: 160000, rollMax: 200, pitchMax: 40, yawMax: 16, tauRoll: 0.24, tauPitch: 0.26, spool: 1.7 },
     burn: { mil: 1.4, ab: 5 },
     rcs: { clean: 4, perStore: 0.2, bay: 0, gear: 1 },
-    gunRounds: 300, gun: 'gsh30', missile: 'r73', external: 4, internal: 0, flares: 24,
+    gunRounds: 300, gun: 'gsh30', missile: 'r73', agm: '', agmCount: 0, external: 4, internal: 0, flares: 24,
     sensors: { range: 14000, lockCone: 30 },
   },
 };

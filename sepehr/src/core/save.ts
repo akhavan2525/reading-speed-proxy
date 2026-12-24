@@ -7,11 +7,11 @@ export const native = (window as unknown as { sepehr: NativeApi }).sepehr;
 /** تنظیمات دستگاه، مشترک بین همهٔ جاهای ذخیره */
 export const defaultSettings = () => ({
   version: VERSION, lastSlot: '' as string, display: { mode: 'fullscreen', width: 1280, height: 720, render: 'native', fpsCap: 0 },
-  quality: 'high', look: 'real' as 'real' | 'wire', bloom: true, autoScale: true, shake: 1, flash: 1, colorblind: false, steering: 'aim', sensitivity: 1, invertY: false,
+  quality: 'high', look: 'real' as 'real' | 'wire', bloom: true, autoScale: true, autoLock: true, shake: 1, flash: 1, colorblind: false, steering: 'aim', sensitivity: 1, invertY: false,
   radioLang: 'fa', chatter: true, volume: { master: 0.8, engine: 0.7, sfx: 0.9, music: 0.5, radio: 0.8 }, bindings: Object.fromEntries(ACTIONS.map(a => [a[0], [...a[2]]])) as Record<string, string[]>, pad: true,
 });
 /** پیشرفت بازیکن در یک جای ذخیره. بخش‌های مراحل بعد (نقشه، آشیانه، داستان) همین‌جا اضافه می‌شوند. */
-export const newProfile = () => ({ version: VERSION, created: Date.now(), playTime: 0, difficulty: 'normal', custom: { ...DIFFICULTY.normal } as Difficulty, scheme: 'ice', paint: 'f35', mood: 'day', realIntro: true, points: 1500, records: { flights: 0, wins: 0, airKills: 0, best: 0 }, log: [] as { at: number; win: boolean; score: number; time: number; difficulty: string }[] });
+export const newProfile = () => ({ version: VERSION, created: Date.now(), playTime: 0, difficulty: 'normal', custom: { ...DIFFICULTY.normal } as Difficulty, scheme: 'ice', paint: 'f35', mood: 'day', realIntro: true, mission: 'zagros-gate', missions: {} as Record<string, number>, points: 1500, records: { flights: 0, wins: 0, airKills: 0, best: 0 }, log: [] as { at: number; win: boolean; score: number; time: number; difficulty: string }[] });
 export type Settings = ReturnType<typeof defaultSettings>; export type Profile = ReturnType<typeof newProfile>;
 const isObj = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
 /** کلیدهای ناشناخته نگه داشته می‌شوند و کلیدهای تازه مقدار پیش‌فرض می‌گیرند؛ پس ذخیرهٔ قدیمی خراب نمی‌شود */

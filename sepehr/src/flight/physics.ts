@@ -14,7 +14,7 @@ export function liftCoef(a: number, A: AeroData) {
   return s * Math.max(0, lerp(peak, peak * 0.42, smooth(0, 13 * DEG, over)) * Math.cos(Math.min(1.5, over)));
 }
 
-export const totalMass = (p: Plane) => p.type.mass + p.fuel + p.missiles * 90;
+export const totalMass = (p: Plane) => p.type.mass + p.fuel + p.missiles * 90 + p.agm * 100;
 
 /**
  * یک گام فیزیک پرواز. نیروها واقعی‌اند (برآ، پسا، وزن، رانش)؛ دستهٔ خلبان مثل پرواز با سیم،

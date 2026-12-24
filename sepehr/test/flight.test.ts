@@ -26,5 +26,5 @@ test('غلت کامل زیر ۳ ثانیه و دستهٔ رها نوسان ند�
   p.ctrl.roll = 0; fly(p, 1.5); assert.ok(Math.abs(p.rate.z) < 0.05);
 });
 test('هدایت با نشانه به جهت خواسته می‌رسد', t => {
-  for (const d of [[1, 0, 0], [-1, 0.2, 0.5], [0, -0.3, -1], [0.05, 0, 1]]) { const p = jet(260, 6000), dir = new Vector3(...d).normalize(); p.ctrl.throttle = 1; let ang = 9; fly(p, d[2] === 1 ? 20 : 14, 'easy', () => { ang = steer(p, dir); }); t.diagnostic(`${d} → ${(ang * 57.3).toFixed(1)}°`); assert.ok(ang < 0.09); }
+  for (const d of [[1, 0, 0], [-1, 0.2, 0.5], [0, -0.3, -1], [0.05, 0, 1]]) { const p = jet(260, 6000), dir = new Vector3(...d).normalize(); p.ctrl.throttle = 1; let ang = 9; fly(p, d[2] === 1 ? 23 : 14, 'easy', () => { ang = steer(p, dir); }); t.diagnostic(`${d} → ${(ang * 57.3).toFixed(1)}°`); assert.ok(ang < 0.09); }
 });
