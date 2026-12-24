@@ -13,15 +13,18 @@ export function steer(p: Plane, dir: Vector3, gain = 2.2, gScale = 1) {
   q.copy(p.quat).invert(); l.copy(dir).applyQuaternion(q); up.set(0, 1, 0).applyQuaternion(q);
   const ang = Math.acos(clamp(-l.z, -1, 1)), h = Math.hypot(l.x, l.y) || 1e-6;
   const turn = Math.min(p.speed * ang * gain, Math.max(2, p.nAvail * gScale) * G0);
-  let ax = l.x / h * turn, ay = l.y / h * turn;
+  // نزدیک هدف، تصحیح جانبی نرم‌تر می‌شود. غلت زدن زمان می‌برد و بهرهٔ زیاد باعث می‌شد هواپیما مدام به چپ و راست بغلتد.
+  const soft = 0.25 + 0.75 * clamp(ang / 0.12);
+  let ax = l.x / h * turn * soft, ay = l.y / h * turn;
   if (ang > 2.6) { ax += turn * 0.3; }                      // هدف درست پشت سر: یک طرف را انتخاب کن
   ax += up.x * G0; ay += up.y * G0;
-  const err = Math.atan2(ax, ay), n = Math.max(-1, Math.hypot(ax, ay) / G0 * Math.cos(err));
+  // نزدیک صفر جی زاویهٔ غلت تعریف نمی‌شود و فرمان می‌لرزد؛ در اصلاح‌های کوچک، بال‌ها تراز می‌مانند و فقط دماغه پایین می‌رود
+  const err = Math.atan2(ax, ang < 0.3 && up.y > 0.4 ? Math.max(ay, 0.45 * G0) : ay), n = Math.max(-1, ay / G0);
   const c = p.ctrl;
-  c.roll = clamp(err * 1.9 + p.rate.z * 0.32, -1, 1);
+  c.roll = clamp(err * 1.7 + p.rate.z * 0.32, -1, 1);
   const d = n - p.nTrim;
   c.pitch = clamp(d >= 0 ? d / Math.max(0.5, p.nAvail * 1.02 - p.nTrim) : d / Math.max(1, p.nTrim + 3), -1, 1) * clamp(1.35 - Math.abs(err) * 0.62, 0.05, 1);
-  c.yaw = ang < 0.3 ? clamp(l.x * 5, -1, 1) : 0;
+  c.yaw = ang < 0.3 ? clamp(l.x * 2, -1, 1) : 0;
   return ang;
 }
 

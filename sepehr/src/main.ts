@@ -8,7 +8,7 @@ import { View } from './render/view';
 import { Cockpit } from './render/cockpit';
 import { Sim } from './combat/sim';
 import { PilotControl } from './flight/pilotControl';
-import { steer } from './flight/autopilot';
+import { steer } from './flight/autopilot'; import { demoStart, demoFly } from './flight/demo';
 import { Panel } from './ui/panel';
 import { Hud } from './ui/hud';
 import { Menus } from './ui/menus';
@@ -25,7 +25,7 @@ type Mode = 'menu' | 'loading' | 'flight' | 'paused' | 'result';
 
 class Game {
   mode: Mode = 'loading'; engine = new Engine($<HTMLCanvasElement>('#gl')); audio = new Audio(); input!: Input; menus!: Menus; hud!: Hud; loop: Loop;
-  sim!: Sim; view!: View; ctl!: PilotControl; panel!: Panel; cockpit: Cockpit | null = null; radio!: Radio; private tex: THREE.CanvasTexture | null = null; private panelT = 0; private pip!: { scene: THREE.Scene; cam: THREE.OrthographicCamera; mat: THREE.ShaderMaterial }; private slow = 0; private fps = 60; private debug = $('#debug'); private endHold = 0; private demoT = 0; private inset: { x: number; y: number; w: number; h: number } | null = null;
+  sim!: Sim; view!: View; ctl!: PilotControl; panel!: Panel; cockpit: Cockpit | null = null; radio!: Radio; private tex: THREE.CanvasTexture | null = null; private panelT = 0; private pip!: { scene: THREE.Scene; cam: THREE.OrthographicCamera; mat: THREE.ShaderMaterial }; private slow = 0; private fps = 60; private debug = $('#debug'); private endHold = 0; private demoT = 0; private demoDir = new THREE.Vector3(0, 0, -1); private inset: { x: number; y: number; w: number; h: number } | null = null;
   constructor() { this.loop = new Loop(dt => this.step(dt), (a, dt) => this.render(a, dt)); }
   get pal() { return store.settings.colorblind ? PALETTE_CB as typeof PALETTE : PALETTE; }
 
@@ -44,13 +44,9 @@ class Game {
   private makeView(mood: keyof typeof MOODS) { const s = store.settings, sch = SCHEMES.find(x => x.id === store.profile.scheme) ?? SCHEMES[0]; this.view?.dispose(); this.view = new View(this.engine, this.sim, QUALITY[s.quality] ?? QUALITY.high, this.pal, sch, mood, s.shake, s.flash); }
   // ---------- منو: صحنهٔ زنده
   private buildDemo() {
-    this.sim = new Sim({ ...DIFFICULTY.easy, enemies: 2, limited: false }, MISSION.seed); const p = this.sim.player; this.sim.sam.radar.alive = false; p.pos.set(-900, 620, 7600); p.ppos.copy(p.pos); this.sim.director.step = () => {}; this.sim.missiles.length = 0; p.internal = 0; p.missiles = 2; this.makeView(store.profile.mood as keyof typeof MOODS); this.view.mode = 'orbit'; this.formation();
+    this.sim = new Sim({ ...DIFFICULTY.easy, enemies: 0, limited: false }, MISSION.seed); const p = this.sim.player; this.sim.sam.radar.alive = false; demoStart(this.sim); this.sim.director.step = () => {}; this.sim.missiles.length = 0; p.internal = 0; p.missiles = 2; this.makeView(store.profile.mood as keyof typeof MOODS); this.view.mode = 'orbit'; this.demoDir.copy(p.vel).normalize();
   }
-  /** دو جنگندهٔ دشمن در تعقیب، مثل تصویر نمونه */
-  private formation() { const [p, a, b] = this.sim.planes, up = new THREE.Vector3(); for (const [e, x, y, z] of [[a, 17, 3, 19], [b, 33, 6, 36]] as const) { if (!e) continue; e.quat.copy(p.quat).multiply(new THREE.Quaternion().setFromAxisAngle(up.set(0, 0, 1), Math.sin(this.demoT * 0.7 + x) * 0.12)); e.pos.set(x, y + Math.sin(this.demoT * 0.6 + x), z).applyQuaternion(p.quat).add(p.pos); e.ppos.set(x, y + Math.sin(this.demoT * 0.6 + x), z).applyQuaternion(p.pquat).add(p.ppos); e.pquat.copy(e.quat); e.vel.copy(p.vel); e.g = 1; e.engine = 0.75; } }
-  private demoStep(dt: number) {
-    const s = this.sim, p = s.player, V = MISSION.terrain.valley, d = new THREE.Vector3(); this.demoT += dt; if (p.pos.z < -4500) { this.buildDemo(); return; } const i = V.findIndex(w => w[1] < p.pos.z - 500), w = V[Math.max(1, i)]; d.set(w[0], s.hf.ground(p.pos.x, p.pos.z) + 330, w[1]).sub(p.pos); d.y = THREE.MathUtils.clamp(d.y, -260, 420); steer(p, d.normalize(), 1.1, 0.4); p.ctrl.throttle = 0.7; s.pilots.clear(); s.step(dt); if (!p.alive) { this.buildDemo(); return; } this.formation();
-  }
+  private demoStep(dt: number) { this.demoT += dt; if (!this.sim.player.alive || demoFly(this.sim, this.demoDir, dt)) this.buildDemo(); }
   async menu(fromFlight: boolean) { this.input.stop(); this.audio.stopFlight(); this.mode = 'menu'; this.hud.clear(); this.engine.dynScale = 1; this.engine.resize(); this.buildDemo(); if (fromFlight) this.menus.main(); }
 
   // ---------- پرواز
