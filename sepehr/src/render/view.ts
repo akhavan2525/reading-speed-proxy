@@ -10,6 +10,8 @@ import { Blueprint, materialSet, jetSet, groundSet, rotatePart, quadGeometry, lo
 import { f35Blueprint } from '../models/f35';
 import { mig29Blueprint } from '../models/mig29';
 import { radarBlueprint, aaaBlueprint, spaagBlueprint, cargoBlueprint, towerBlueprint, srRadarBlueprint, srLauncherBlueprint, commandBlueprint, launcherBlueprint, depotBlueprint, tankBlueprint, missileQuads } from '../models/objects';
+import { hangarBlueprint, powerBlueprint } from '../models/strike';
+import type { WarView } from './war';
 import { STORE_SLOTS, type GroundUnit, type Missile, type Plane } from '../combat/entities';
 import { missileType } from '../combat/missile';
 import { MOODS, PAINTS, type PALETTE } from '../data/palette';
@@ -82,7 +84,7 @@ function plumeMaterial() {
 const FOE_PAINT = { id: 'foe', name: '', body: '#64757c', wing: '#50636c', tape: '#47545a', metal: 0.25, rough: 0.5, carbon: 0 }, ACE_PAINT = { id: 'ace', name: '', body: '#4a4f57', wing: '#7a2f28', tape: '#33373d', metal: 0.35, rough: 0.4, carbon: 0 };
 const q0 = new THREE.Quaternion();
 interface UnitVisual { m: Model; g: GroundUnit; missiles: THREE.Mesh[]; mats: MatSet; dead: boolean }
-export type CameraMode = 'cockpit' | 'chase' | 'cinematic' | 'missile' | 'orbit';
+export type CameraMode = 'cockpit' | 'chase' | 'cinematic' | 'missile' | 'orbit' | 'war';
 
 /** پل بین شبیه‌سازی و تصویر. همه‌چیز نسبت به مبدأ شناور رسم می‌شود. */
 export class View {
@@ -90,13 +92,15 @@ export class View {
   mode: CameraMode = 'cockpit'; prevMode: CameraMode = 'cockpit'; camPos = new THREE.Vector3(); camQuat = new THREE.Quaternion(); private look = new THREE.Vector3(0, 0, -1); private cine = new THREE.Vector3(); private cineT = 0; missileCam: Missile | null = null; private mcHold = 0; private hitFlash = 0; private black = 0; private red = 0; private deathPos = new THREE.Vector3();
   head = { yaw: 0, pitch: 0 }; headQuat = new THREE.Quaternion(); aim = new THREE.Vector3(0, 0, -1); freeLook = false; lookTarget = false; seeThrough = 0; private bob = new THREE.Vector3();
   tgpCam = new THREE.PerspectiveCamera(6, 4 / 3, 8, 60000); tgpRT: THREE.WebGLRenderTarget; tgp = { zoom: 1, thermal: true, point: null as THREE.Vector3 | null, pos: new THREE.Vector3(), dist: 0, locked: false, fov: 5 }; private tgpT = 0;
+  /** در اتاق جنگ دوربین و موشک‌ها دست این است؛ در پرواز تهی */
+  war: WarView | null = null; scene: (() => void) | null = null;
   constructor(readonly engine: Engine, readonly sim: Sim, readonly q: Quality, readonly pal: typeof PALETTE, scheme: { body: string; wing: string; paint: string }, mood: keyof typeof MOODS, public shakeScale: number, public flashScale: number) {
-    const real = LOOK.real; G.uReal.value = real ? 1 : 0; engine.setLook(real, AIR[mood].expo); this.shadow = real && q.shadow ? new PlaneShadow() : null; RU.uShOn.value = 0;
+    const real = LOOK.real; G.uReal.value = real ? 1 : 0; engine.setLook(real, AIR[mood].expo); this.shadow = real && q.shadow ? new PlaneShadow() : null; RU.uShOn.value = 0; RU.uPower.value = 1;
     this.mOwn = real ? realMaterial('store', '#c9ccce', { heat: 0.8 }) : wireMaterial('#ffffff', { heat: 0.8 }); this.mFoe = real ? realMaterial('store', '#d8d4c8', { heat: 0.8 }) : wireMaterial('#ff9a8a', { heat: 0.8, gain: 1.4 });
     const W = engine.world; W.clear(); this.origin.copy(sim.player.pos).round(); this.fx = new Effects(q, sim.hf); this.terrain = new Terrain(MISSION.terrain, q.cells, q.split, q.view, q.treeFar); this.sky = new Sky(q.clouds, 11); this.sky.setMood(mood); this.terrain.setMood(MOODS[mood], this.sky.sun); G.uFog.value = 1.15 / q.view * 1.9 * (real ? 0.8 : 1);
     this.scenery = new Scenery(engine.renderer, sim.hf, sim.buildings, q); W.add(this.sky.group, this.terrain.group, this.scenery.group, this.fx.group);
     this.own = scheme; for (const p of sim.planes) this.addPlane(p);
-    const mk = { radar: radarBlueprint, command: commandBlueprint, launcher: launcherBlueprint, depot: depotBlueprint, tank: tankBlueprint, aaa: aaaBlueprint, spaag: spaagBlueprint, truck: cargoBlueprint, tower: towerBlueprint, 'crotale-radar': srRadarBlueprint, 'crotale-launcher': srLauncherBlueprint } as Record<string, () => Blueprint>, bps = new Map<string, Blueprint>();
+    const mk = { radar: radarBlueprint, command: commandBlueprint, launcher: launcherBlueprint, depot: depotBlueprint, tank: tankBlueprint, aaa: aaaBlueprint, spaag: spaagBlueprint, truck: cargoBlueprint, tower: towerBlueprint, hangar: hangarBlueprint, power: powerBlueprint, 'crotale-radar': srRadarBlueprint, 'crotale-launcher': srLauncherBlueprint } as Record<string, () => Blueprint>, bps = new Map<string, Blueprint>();
     for (const g of sim.ground) { const mats = real ? groundSet() : materialSet(pal.danger, pal.danger, '#ffffff'); mats.wing.uniforms.uGain.value = 1.25; for (const m of Object.values(mats)) m.uniforms.uHeat.value = g.role === 'depot' ? 0.45 : 0.75; const bp = bps.get(g.model) ?? bps.set(g.model, mk[g.model]()).get(g.model)!; const m = bp.build(mats); m.group.rotation.y = g.heading; if (real) { const h = (x: number, z: number) => sim.hf.ground(g.pos.x + x, g.pos.z + z), n = new THREE.Vector3(h(-5, 0) - h(5, 0), 10, h(0, -5) - h(0, 5)).normalize(); m.group.quaternion.premultiply(q0.setFromUnitVectors(Y, n)); } W.add(m.group); const ms: THREE.Mesh[] = [];
       if (g.model === 'launcher') { const r = m.parts.get('rails')!.mesh; for (const x of [-1.1, 0, 1.1]) { const e = new THREE.Mesh(hawkGeo(), mats.store); e.position.set(x, 1.28, -0.4); r.add(e); ms.push(e); } } this.units.push({ m, g, missiles: ms, mats, dead: false }); }
     this.tgpRT = new THREE.WebGLRenderTarget(q.tgp[0], q.tgp[1], { samples: q.msaa ? 4 : 0, type: THREE.HalfFloatType }); this.wire(); this.look.set(0, 0, -1).applyQuaternion(sim.player.quat); this.aim.copy(this.look);
@@ -110,7 +114,7 @@ export class View {
     b.on('explosion', d => this.fx.explosion(d.kind, this.rel(d.pos), d.vel, d.pos.distanceTo(this.camPos), this.origin));
     b.on('hit', d => this.fx.hit(this.rel(d.pos), d.vel)); b.on('dust', d => { if (d.pos.distanceTo(this.camPos) < 6000) this.fx.dust(this.rel(d.pos), d.water); });
     b.on('flak', d => { v.copy(d.pos).sub(this.origin); this.flash.push({ p: v.clone(), t: 0.06 }); });
-    b.on('building', d => this.scenery.collapse(d.q));
+    b.on('blackout', () => { RU.uPower.value = 0; }); b.on('building', d => this.scenery.collapse(d.q));
     b.on('damage', d => { if (d.p === this.sim.player) { this.hitFlash = 1; this.fx.shake = Math.max(this.fx.shake, 0.6); } });
     b.on('launch', d => { if (d.m.owner === this.sim.player) this.missileCam ??= d.m; if (d.m.typeId === 'hawk' || d.m.typeId === 'crotale') for (let i = 0; i < 40; i++) this.fx.dust(this.rel(d.m.pos), false); });
     b.on('kill', d => {
@@ -121,11 +125,12 @@ export class View {
     b.on('unit-lost', d => { const u = this.units.find(e => e.g === d.g); if (!u) return; u.dead = true; for (const m of Object.values(u.mats)) { m.uniforms.uDamage.value = 2.2; m.uniforms.uGain.value = 0.55; } u.m.group.rotation.z = (Math.random() - 0.5) * 0.3; u.m.group.scale.y = 0.62; });
   }
 
-  private rebase() { const c = this.sim.player.pos; if (c.distanceTo(this.origin) < 4000) return; const n = c.clone().round(), d = n.clone().sub(this.origin); this.origin.copy(n); this.fx.shift(d); for (const p of this.planes.values()) p.shift(d); for (const m of this.missiles.values()) m.trail.shift(d); for (const t of this.decoys.values()) t.shift(d); }
+  private rebase() { const c = this.war ? this.camPos : this.sim.player.pos; if (c.distanceTo(this.origin) < 4000) return; const n = c.clone().round(), d = n.clone().sub(this.origin); this.origin.copy(n); this.fx.shift(d); for (const p of this.planes.values()) p.shift(d); for (const m of this.missiles.values()) m.trail.shift(d); this.war?.shift(d); for (const t of this.decoys.values()) t.shift(d); }
   /** پیش از شروع، تکه‌های نزدیک زمین آماده می‌شوند */
-  preload() { this.camPos.copy(this.sim.player.pos); this.terrain.update(this.camPos, this.origin); this.scenery.update(this.camPos, this.origin); return this.terrain.pending + this.scenery.pending; }
+  preload() { if (this.war) { this.updateCamera(this.sim.player, this.sim.player.pos, this.sim.player.quat, 0); } else this.camPos.copy(this.sim.player.pos); this.terrain.update(this.camPos, this.origin); this.scenery.update(this.camPos, this.origin); return this.terrain.pending + this.scenery.pending; }
 
   private updateCamera(p: Plane, pos: THREE.Vector3, quat: THREE.Quaternion, dt: number) {
+    if (this.war) { this.war.camera(dt); this.active = 'war'; return; }
     const cam = this.engine.camera, dead = !p.alive, sh = this.fx.shake * this.shakeScale, t = G.uTime.value; let fov = 62;
     if (this.missileCam && !this.missileCam.alive) { this.mcHold += dt; if (this.mcHold > 1.6) { this.missileCam = null; this.mcHold = 0; } }
     // شتاب صاف‌شده: دوربین بیرونی مثل بازوی فنری از هواپیما عقب می‌ماند؛ نزدیک زمین و کوه هوا ناآرام‌تر است
@@ -170,11 +175,13 @@ export class View {
     ipos.lerpVectors(pl.ppos, pl.pos, alpha); iquat.slerpQuaternions(pl.pquat, pl.quat, alpha); this.updateCamera(pl, ipos, iquat, dt);
     this.fx.group.userData.cam = this.engine.camera.position; const B = this.fx.beams; B.begin();
     for (const p of s.planes) {
-      const vis = this.planes.get(p.id); if (!vis) continue; if (!p.alive) { vis.root.visible = false; continue; }
+      const vis = this.planes.get(p.id); if (!vis) continue; if (!p.alive || this.war) { vis.root.visible = false; continue; }
       const pos = tp.lerpVectors(p.ppos, p.pos, alpha), qt = tq.slerpQuaternions(p.pquat, p.quat, alpha), d = pos.distanceTo(this.camPos); vis.root.position.copy(pos).sub(O); vis.root.quaternion.copy(qt); if (p === pl && this.active !== 'orbit' && this.active !== 'cockpit') { const k = this.rough * 0.011 + smooth(0.2, 0.42, p.alpha) * 0.012, t = G.uTime.value; vis.root.quaternion.multiply(q.setFromEuler(eul.set(Math.sin(t * 7.3) * Math.sin(t * 2.9) * k, 0, Math.sin(t * 5.1 + 1) * Math.sin(t * 3.3) * k * 1.8, 'XYZ'))); }
       const far = p === pl ? 1 : 1 + clamp((d - 500) / 2600) * 1.3; vis.root.scale.setScalar(far); const ck = p === pl && this.active === 'cockpit'; vis.pose(p, d / far, ck); if (!paused) vis.effects(p, this.fx, O, vis.root.position, qt, d, ck);
     }
+    this.scene?.();
     for (const u of this.units) {
+      if (this.war) { u.m.group.visible = !this.war.hides(u.g); u.m.group.scale.setScalar(this.war.mode === 'map' ? clamp(w.copy(u.g.pos).sub(this.camPos).length() / 2600, 1, 5) : 1); if (u.dead) u.m.group.scale.y *= 0.62; } else if (!u.m.group.visible || u.m.group.scale.x !== 1) { u.m.group.visible = true; u.m.group.scale.set(1, u.dead ? 0.62 : 1, 1); }
       u.m.group.position.copy(u.g.pos).sub(O); u.m.group.position.y = s.hf.ground(u.g.pos.x, u.g.pos.z) - O.y; if (u.dead) { if (Math.random() < simDt * 14) this.fx.sparkTrail(v.copy(u.m.group.position).addScaledVector(Y, 2), w.set(4, 14, 2), 2, 3); continue; }
       const S = s.sams.find(q => q.radar === u.g || q.launchers.includes(u.g)); if (u.g.vel.lengthSq() > 1) { const n = tn.set(s.hf.ground(u.g.pos.x - 4, u.g.pos.z) - s.hf.ground(u.g.pos.x + 4, u.g.pos.z), 8, s.hf.ground(u.g.pos.x, u.g.pos.z - 4) - s.hf.ground(u.g.pos.x, u.g.pos.z + 4)).normalize(); u.m.group.quaternion.setFromUnitVectors(Y, n).multiply(q.setFromAxisAngle(Y, u.g.heading)); if (Math.random() < simDt * 9 && u.m.group.position.distanceTo(this.engine.camera.position) < 3500) this.fx.dust(v.copy(u.m.group.position), false); }
       if (u.g.role === 'aaa') { const a = u.g.aim, yaw = Math.atan2(-a.x, -a.z) - u.g.heading; rotatePart(u.m, 'turret', yaw); rotatePart(u.m, 'antenna', L * 5); u.m.parts.get('guns')?.mesh.quaternion.setFromEuler(eul.set(Math.asin(clamp(a.y, -0.1, 1)), yaw, 0, 'YXZ')); }
@@ -195,9 +202,9 @@ export class View {
     if (pl.alive && pl.firing && !pl.gunLocked && pl.rounds > 0 && this.active !== 'cockpit') { v.set(-0.9, 0.5, -4.4).applyQuaternion(iquat).add(ipos).sub(O); B.glow(v, 1.6 * Math.random() + 0.6, 1.5, 1.1, 0.5); }
     for (const f of this.flash) { B.glow(f.p, 2.6, 2.4, 1.5, 0.55); f.t -= simDt; } this.flash = this.flash.filter(f => f.t > 0);
     // ذرات معلق نزدیک دوربین: حس سرعت
-    if (!paused && this.active !== 'cinematic' && this.active !== 'orbit' && pl.speed > 120) for (let i = 0; i < 3; i++) { v.set((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 100, -170 - Math.random() * 60).applyQuaternion(this.camQuat).add(this.engine.camera.position); B.beam(v, w.copy(pl.vel).multiplyScalar(-0.012).add(v), 0.02, 0.08, 0.13, 0.16); }
-    B.end(); this.fx.update(simDt, O); this.terrain.update(this.camPos, O); this.scenery.update(this.camPos, O); this.sky.update(O, this.camPos); RU.uOrigin.value.copy(O); const me = this.planes.get(pl.id); if (this.shadow && me) this.shadow.render(this.engine.renderer, this.engine.world, me.root.position, pl.alive && this.active !== 'cockpit');
-    const gr = this.engine.grade.uniforms; this.black = damp(this.black, pl.alive ? smooth(6.6, 9.4, pl.g) * 0.62 : 0, pl.g > 6 ? 0.55 : 1.6, simDt); this.red = damp(this.red, pl.alive ? smooth(-1.4, -3, pl.g) : 0, 2, simDt); this.hitFlash *= Math.exp(-simDt * 3.5); const demo = this.active === 'orbit' ? 0 : 1; gr.uBlack.value = this.black * demo; gr.uRed.value = this.red * demo; gr.uHit.value = this.hitFlash * this.flashScale;
+    if (!paused && this.active !== 'cinematic' && this.active !== 'orbit' && !this.war && pl.speed > 120) for (let i = 0; i < 3; i++) { v.set((Math.random() - 0.5) * 160, (Math.random() - 0.5) * 100, -170 - Math.random() * 60).applyQuaternion(this.camQuat).add(this.engine.camera.position); B.beam(v, w.copy(pl.vel).multiplyScalar(-0.012).add(v), 0.02, 0.08, 0.13, 0.16); }
+    this.war?.frame(simDt, alpha); B.end(); this.fx.update(simDt, O); this.terrain.update(this.camPos, O); this.scenery.update(this.camPos, O); this.sky.update(O, this.camPos); RU.uOrigin.value.copy(O); const me = this.planes.get(pl.id); if (this.shadow && me) this.shadow.render(this.engine.renderer, this.engine.world, me.root.position, pl.alive && this.active !== 'cockpit' && !this.war);
+    const gr = this.engine.grade.uniforms; this.black = damp(this.black, pl.alive ? smooth(6.6, 9.4, pl.g) * 0.62 : 0, pl.g > 6 ? 0.55 : 1.6, simDt); this.red = damp(this.red, pl.alive ? smooth(-1.4, -3, pl.g) : 0, 2, simDt); this.hitFlash *= Math.exp(-simDt * 3.5); const demo = this.active === 'orbit' || this.war ? 0 : 1; gr.uBlack.value = this.black * demo; gr.uRed.value = this.red * demo; gr.uHit.value = this.hitFlash * this.flashScale;
   }
   private flash: { p: THREE.Vector3; t: number }[] = [];
   private mOwn: WireMat; private mFoe: WireMat;

@@ -16,6 +16,15 @@ export class MissionDirector {
   targets(id = this.stage): GroundUnit[] { const p = this.sim.player.pos; return this.sim.ground.filter(g => g.alive && g.tag === id).sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p)); }
   private complete() { const s = this.def, n = MISSION.stages[++this.i]; this.done[s.id] = true; this.sim.bus.emit('stage', { done: s.id, next: n?.id }); if (n?.say) this.say(n.say); }
 
+  /** پایان حملهٔ موشکی و شروع پرواز: مرحله‌هایی که موشک انجام داده بی‌صدا رد می‌شوند */
+  begin(noAce: boolean) {
+    const M = MISSION.stages; this.done[M[this.i].id] = true; this.i++; if (noAce) this.aceSpawned = true;
+    while (this.def.kind === 'destroy' && !this.targets().length) { this.done[this.def.id] = true; this.i++; } this.next = this.def.say ?? '';
+  }
+  private next = '';
+  /** رد خودکار: پرواز را خلبان خودکار برده */
+  auto = false; strikeRows: [string, number][] = [];
+
   goal(): { text: string; left: number; pos: { x: number; y: number; z: number } | null } {
     const s = this.sim, D = this.def;
     if (D.kind === 'reach') {                                                 // نقطهٔ بعدی دره
@@ -31,7 +40,7 @@ export class MissionDirector {
     const s = this.sim, p = s.player, M = MISSION, site = M.sites[0];
     if (s.status !== 'play') return;
     const dSite = Math.hypot(p.pos.x - site.x, p.pos.z - site.z);
-    if (s.time > 1.5) this.say('start');
+    if (this.def.kind === 'strike') return; if (s.time > 1.5) this.say('start'); if (this.next && s.time > 6) { this.say(this.next); this.next = ''; }
     if (this.i === 0) {
       if (p.pos.z < M.start.z - 7500 && s.agl(p) < 500) this.say('valley');
       this.highT = s.agl(p) > 900 && p.pos.z < M.start.z - 3500 ? this.highT + dt : 0; if (this.highT > 5) this.say('high');
@@ -49,7 +58,7 @@ export class MissionDirector {
     this.wasSeen = seen; if (!this.said.has('flak') && s.flak.firing) this.say('flak');
 
     // گشتی‌ها با دیده شدن، نزدیک شدن یا نابودی رادار خبردار می‌شوند
-    if (!s.alerted && (this.i > 1 || seen || dSite < 6500)) { s.alerted = true; const n = s.enemies().length; if (n) this.say('bandits', { n }); }
+    if (!s.alerted && ((this.i > 1 && !M.strike) || seen || dSite < 6500)) { s.alerted = true; const n = s.enemies().length; if (n) this.say('bandits', { n }); }
     if (this.def.kind === 'air' && !this.aceSpawned) {
       if (this.aceTimer < 0) this.aceTimer = s.enemies().length === 0 ? 4 : M.reinforcement.delay;
       this.aceTimer -= dt;
@@ -69,6 +78,7 @@ export class MissionDirector {
     const add = (n: string, v: number) => { if (v) rows.push([n, Math.round(v)]); };
     add('جنگنده‌های سرنگون‌شده', k.airKills * SCORE.air + k.aceKills * SCORE.ace);
     add('هدف‌های زمینی', k.groundScore);
+    for (const [n, v] of this.strikeRows) add(n, v);
     if (this.bonus) add('هدف فرعی: ضدهوایی‌ها', SCORE.bonus);
     if (s.status === 'win') {
       add('کامل کردن مأموریت', SCORE.complete);
@@ -78,6 +88,7 @@ export class MissionDirector {
     if (k.shots > 20) add('دقت توپ', SCORE.accuracy * Math.min(1, acc * 5));
     add('آسیب به غیرنظامیان', k.civilians * SCORE.civilian);
     const raw = rows.reduce((t, r) => t + r[1], 0);
-    return { rows, accuracy: acc, reward: s.diff.reward, total: Math.max(0, Math.round(raw * s.diff.reward / 10) * 10) };
+    if (this.auto && s.status === 'win') add('سهم خلبان خودکار', -(raw * (1 - SCORE.autopilot)));
+    return { rows, accuracy: acc, reward: s.diff.reward, total: Math.max(0, Math.round(raw * (this.auto ? SCORE.autopilot : 1) * s.diff.reward / 10) * 10) };
   }
 }

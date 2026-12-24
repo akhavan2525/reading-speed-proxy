@@ -24,7 +24,7 @@ export interface Plane extends Target {
   speed: number; mach: number; alpha: number; beta: number; g: number; stalled: boolean; wingDrop: number; auth: number; nAvail: number; nTrim: number; gLimit: number;
   lastHitBy: string; fled: boolean;
 }
-export interface GroundUnit extends Target { kind: 'ground'; role: 'radar' | 'command' | 'launcher' | 'depot' | 'tank' | 'aaa' | 'truck' | 'tower'; model: string; tag: string; site: number; hp: number; maxHp: number; heading: number; rails: number; reload: number; aim: Vector3; score: number }
+export interface GroundUnit extends Target { kind: 'ground'; role: 'radar' | 'command' | 'launcher' | 'depot' | 'tank' | 'aaa' | 'truck' | 'tower' | 'hangar' | 'power'; model: string; tag: string; site: number; hp: number; maxHp: number; heading: number; rails: number; reload: number; aim: Vector3; score: number }
 export interface Missile { id: number; typeId: string; side: Side; owner: Plane | GroundUnit; target: Target | null; tpos: Vector3; tvel: Vector3; pos: Vector3; ppos: Vector3; vel: Vector3; quat: Quaternion; acc: Vector3;
   age: number; burning: boolean; alive: boolean; rolled: Set<number>; lost: number; dud: number; closing: number; dist: number; losT: number; visible: boolean }
 export interface Decoy extends Target { kind: 'flare'; chaff: boolean; age: number; life: number; ppos: Vector3 }

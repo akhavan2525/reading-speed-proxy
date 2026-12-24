@@ -33,7 +33,7 @@ export class Radio {
   }
   private play(m: Msg) { this.hud.say(m.who, m.text); this.busy = Math.max(1.4 + m.text.length * 0.02, this.audio.radio(m.voice, m.foreign)) + (m.extra ? 0.18 : 0.35); }
   step(dt: number) { this.t += dt; this.gap -= dt; this.tick(); if ((this.busy -= dt) > 0) { for (const m of this.q) m.ttl -= m.foreign ? dt : dt * 0.4; this.q = this.q.filter(m => m.ttl > 0); return; } const m = this.q.shift(); if (m) { this.play(m); return; }
-    const s = this.sim; if (!s || s.status !== 'play' || (this.talk -= dt) > 0 || s.threats().length) return; const foes = s.alerted ? s.enemies().filter(e => e.pos.distanceTo(s.player.pos) < 14000) : [], kind = s.director.def.kind;
+    const s = this.sim; if (!s || s.status !== 'play' || s.director.def.kind === 'strike' || (this.talk -= dt) > 0 || s.threats().length) return; const foes = s.alerted ? s.enemies().filter(e => e.pos.distanceTo(s.player.pos) < 14000) : [], kind = s.director.def.kind;
     this.talk = foes.length ? 9 + Math.random() * 7 : 15 + Math.random() * 10; this.chat(foes.some(e => e.ace) ? 'ace' : foes.length ? 'fight' : kind === 'exit' ? 'egress' : kind === 'reach' ? 'cruise' : 'ground'); }
   private sim: Sim | null = null;
   wire(sim: Sim) {

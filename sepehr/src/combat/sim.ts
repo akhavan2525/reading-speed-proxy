@@ -38,9 +38,12 @@ export class Sim implements MissileEnv {
     this.player.useFuel = diff.limited; this.player.external = loadout.external; this.player.internal = loadout.internal; this.player.missiles = loadout.external + loadout.internal; this.player.agm = loadout.agm;
     MISSION.sites.forEach((d, i) => this.buildSite(d, i)); this.buildConvoy(); this.flak = new Flak(this); this.buildTown();
     this.director = new MissionDirector(this);
-    for (let i = 0; i < diff.enemies; i++) {
-      const P = MISSION.patrol, an = i * Math.PI;
-      this.addEnemy(v3(P.x + Math.cos(an) * P.r, P.alt + i * 120, P.z + Math.sin(an) * P.r), 90, diff.skill, i);
+    if (!MISSION.strike) this.patrol(diff.enemies);
+  }
+  /** گشتی‌های دشمن. در مأموریت ترکیبی بعد از حملهٔ موشکی و به تعداد باقی‌مانده بلند می‌شوند */
+  patrol(n: number) {
+    for (let i = 0; i < n; i++) {
+      const P = MISSION.patrol, an = i * Math.PI, e = this.addEnemy(v3(P.x + Math.cos(an) * P.r, P.alt + i * 120, P.z + Math.sin(an) * P.r), 90, this.diff.skill, i); this.bus.emit('spawn', { plane: e });
     }
   }
   private addEnemy(pos: Vector3, hdg: number, skill: number, slot: number) {
@@ -64,6 +67,7 @@ export class Sim implements MissileEnv {
     }
     for (const q of d.depots ?? []) this.unit('depot', ...at(q.at), 'depot', q.tag ?? '', { ...STRUCTURES.depot, name: q.name ?? STRUCTURES.depot.name });
     for (const o of d.tanks ?? []) this.unit('tank', ...at(o), 'tank', '', STRUCTURES.tank); for (const o of d.aaa ?? []) this.unit('aaa', ...at(o), 'aaa', '', STRUCTURES.aaa);
+    for (const q of d.hangars ?? []) this.unit('hangar', ...at(q.at), 'hangar', q.tag ?? '', STRUCTURES.hangar).heading = 0; if (d.power) this.unit('power', ...at(d.power), 'power', 'power', STRUCTURES.power).heading = 0.2;
     if (d.tower) this.unit('tower', ...at(d.tower.at), 'tower', d.tower.tag ?? '', STRUCTURES.tower);
   }
   private convoy: { u: GroundUnit; z: number }[] = [];
@@ -169,7 +173,7 @@ export class Sim implements MissileEnv {
       return (an + 0.05) * (0.6 + d / max) * (g?.tag ? g.tag === this.director.stage ? 0.55 : 0.75 : 1) * (g?.role === 'command' ? 1.4 : 1) * (busy ? 5 : 1);
     };
     let best: Target | null = null, bs = 1e8;
-    for (const t of [...this.enemies(), ...this.ground] as Target[]) { if (!t.alive || (t as GroundUnit).role === 'tank') continue; const k = score(t); if (k < bs && this.hf.clear(p.pos.x, p.pos.y, p.pos.z, t.pos.x, t.pos.y + 4, t.pos.z)) { bs = k; best = t; } }
+    for (const t of [...this.enemies(), ...this.ground] as Target[]) { if (!t.alive || ['tank', 'power'].includes((t as GroundUnit).role)) continue; const k = score(t); if (k < bs && this.hf.clear(p.pos.x, p.pos.y, p.pos.z, t.pos.x, t.pos.y + 4, t.pos.z)) { bs = k; best = t; } }
     if (!best || best === cur) return; if (cur?.alive && score(cur) < bs * 1.7) return;   // هدف فعلی بی‌دلیل عوض نشود
     p.target = best; p.lock = 0;
   }
@@ -253,7 +257,7 @@ export class Sim implements MissileEnv {
     const g = GUNS[gun], q = this.bullets[this.bi = (this.bi + 1) % this.bullets.length]; c.copy(dir); c.x += (this.rng() - 0.5) * 2 * g.spread; c.y += (this.rng() - 0.5) * 2 * g.spread; c.z += (this.rng() - 0.5) * 2 * g.spread;
     q.alive = true; q.side = side; q.age = 0; q.gun = gun; q.owner = null; q.pos.copy(from); q.ppos.copy(from); q.vel.copy(c.normalize()).multiplyScalar(g.speed); this.bus.emit('flak', { pos: q.pos, dir: q.vel });
   }
-  private stepBullets(dt: number) {
+  stepBullets(dt: number) {
     for (const q of this.bullets) {
       if (!q.alive) continue; const g = GUNS[q.gun as GunId];
       q.ppos.copy(q.pos); q.vel.y -= G0 * dt; q.pos.addScaledVector(q.vel, dt); if ((q.age += dt) > g.life) { q.alive = false; continue; }
@@ -293,12 +297,12 @@ export class Sim implements MissileEnv {
     if (p === this.player) { this.reason = by; if (this.status === 'play') { this.status = 'dying'; this.endT = 3.4; } return; }
     if (p.ace) this.stats.aceKills++; else this.stats.airKills++; this.director.say(p.ace ? 'aceDown' : 'kill', undefined, false);
   }
-  private hurtGround(g: GroundUnit, dmg: number) {
-    if (!g.alive) return; g.hp -= dmg; if (g.hp > 0) return; g.alive = false; this.stats.groundScore += g.score;
+  hurtGround(g: GroundUnit, dmg: number) {
+    if (!g.alive) return; g.hp -= dmg; if (g.hp > 0) return; g.alive = false; this.stats.groundScore += g.score; if (g.role === 'power') { this.stats.civilians += 2; this.director.say('civilian', undefined, false); }
     this.bus.emit('unit-lost', { g }); this.bus.emit('explosion', { pos: g.pos.clone(), vel: v3(), kind: g.role === 'depot' || g.role === 'tank' ? 'big' : 'ground' });
     if (g.role === 'depot' || g.role === 'tank') this.splash(g.pos, 45, 70, false, g);
   }
-  private hurtBuilding(q: Building, dmg: number) {
+  hurtBuilding(q: Building, dmg: number) {
     if (q.hp <= 0) return; q.hp -= dmg; if (q.hp > 0) return; this.stats.civilians++; this.director.say('civilian', undefined, false);
     this.bus.emit('building', { q }); this.bus.emit('explosion', { pos: v3(q.x, q.y + 6, q.z), vel: v3(), kind: 'ground' });
   }
@@ -306,7 +310,7 @@ export class Sim implements MissileEnv {
   // ---------- انتخاب هدف
   contacts(): Plane[] { const p = this.player; return this.enemies().filter(e => e.pos.distanceTo(p.pos) < p.type.sensors.range && this.hf.clear(p.pos.x, p.pos.y, p.pos.z, e.pos.x, e.pos.y, e.pos.z)); }
   cycle(kind: 'air' | 'ground') {
-    const p = this.player, list: Target[] = kind === 'air' ? this.contacts() : this.ground.filter(g => g.alive && g.role !== 'tank'); if (!list.length) return false;
+    const p = this.player, list: Target[] = kind === 'air' ? this.contacts() : this.ground.filter(g => g.alive && g.role !== 'tank' && g.role !== 'power'); if (!list.length) return false;
     this.forward(p, F); const val = (t: Target) => t.pos.distanceTo(p.pos) * (1 + 1.4 * (1 - F.dot(a.copy(t.pos).sub(p.pos).normalize())));
     if (kind === 'ground' && !list.includes(p.target!)) p.target = list.find(t => (t as GroundUnit).tag === this.director.stage) ?? list.sort((x, y) => val(x) - val(y))[0];
     else { list.sort(kind === 'air' ? (x, y) => val(x) - val(y) : (x, y) => x.id - y.id); p.target = list[(list.indexOf(p.target!) + 1) % list.length]; }

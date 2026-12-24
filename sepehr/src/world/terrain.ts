@@ -10,7 +10,7 @@ interface Chunk { key: string; x: number; z: number; size: number; mesh: THREE.M
 /** زمین تکه‌تکه با درخت چهارتایی. نزدیک: خانه‌های ریز؛ دور: درشت. تا بچه‌ها آماده نشوند، والد می‌ماند و سوراخ دیده نمی‌شود. */
 export class Terrain {
   group = new THREE.Group(); material: THREE.ShaderMaterial; private chunks = new Map<string, Chunk>(); private workers: Worker[] = []; private busy = 0; private queue: Chunk[] = []; private frame = 0; private index: THREE.BufferAttribute; private visible: Chunk[] = [];
-  constructor(P: TerrainParams, private n: number, private split: number, private view: number, trees: number) {
+  constructor(P: TerrainParams, private n: number, public split: number, private view: number, trees: number) {
     this.index = Terrain.makeIndex(n);
     for (let i = 0; i < 3; i++) { const w = new Worker('terrain.worker.js'); w.postMessage({ init: P }); w.onmessage = e => this.receive(e.data); this.workers.push(w); }
     this.material = new THREE.ShaderMaterial({

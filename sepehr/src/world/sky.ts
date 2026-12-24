@@ -47,5 +47,7 @@ export class Sky {
     u.uHor.value.set(m.horizon); u.uGlow.value.set(m.glow); u.uSunCol.value.set(m.sun); u.uSunDir.value.copy(this.sun); u.uSunSize.value = m.sunSize; u.uStars.value = m.stars; G.uFogCol.value.set(m.fog); this.cm.uniforms.uColor.value.set(m.cloud); if (this.real) setAir(id, this.sun);
   }
   update(origin: THREE.Vector3, cam: THREE.Vector3) { this.clouds.position.copy(origin).negate(); if (this.real) { this.pmesh!.position.copy(this.clouds.position); if (this.sortT-- <= 0) { this.sortT = 90; this.sort(cam); } } }
+  /** نقشه از بالای ابرها نگاه می‌کند؛ آنجا ابر جلوی دید است */
+  showClouds(on: boolean) { this.clouds.visible = on; if (this.pmesh) this.pmesh.visible = on; }
   dispose() { this.dome.geometry.dispose(); this.mat.dispose(); this.clouds.geometry.dispose(); this.cm.dispose(); this.pg?.dispose(); this.pm?.dispose(); this.dm?.dispose(); this.group.removeFromParent(); }
 }

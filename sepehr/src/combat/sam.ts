@@ -13,14 +13,16 @@ export class SamSystem {
   constructor(private sim: Sim, readonly data: DefenseDef, readonly radar: GroundUnit, readonly command: GroundUnit | null, readonly launchers: GroundUnit[]) {
     this.eye.copy(radar.pos); this.eye.y += this.data.mast; this.coverage = new CoverageMap(sim.hf, this.eye);
   }
-  get blind() { return !this.radar.alive; }
+  get blind() { return !this.radar.alive || this.dark > 0; }
+  /** قطع برق: تا این ثانیه‌ها تمام نشود رادار خاموش است */
+  dark = 0;
   /** آیا هنوز رد هدف را داریم؟ (برای هدایت موشک در پرواز) */
-  tracking() { return this.radar.alive && this.track > 0.25 && this.lost < this.data.loseTime; }
+  tracking() { return !this.blind && this.track > 0.25 && this.lost < this.data.loseTime; }
 
   step(dt: number) {
     const s = this.sim, p = s.player, D = this.data;
     for (const l of this.launchers) if (l.alive && l.rails < D.railCount && (l.reload -= dt) <= 0) { l.rails++; l.reload = D.reload / D.railCount; }
-    if (!this.radar.alive || !p.alive) { this.track = 0; this.sees = this.inRange = false; return; }
+    if (this.dark > 0) this.dark -= dt; if (this.blind || !p.alive) { this.track = 0; this.sees = this.inRange = false; return; }
     if ((this.scan -= dt) <= 0) {
       this.scan = 0.2; const r = radarSees(this.eye, D.range1, p, s.hf);
       this.sees = r.visible; this.inRange = r.inRange; this.range = r.range;

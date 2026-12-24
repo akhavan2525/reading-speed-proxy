@@ -27,6 +27,8 @@ export const STRUCTURES = {
   tank: { name: 'مخزن سوخت', hp: 40, radius: 9, height: 9, heat: 0.4, score: 80 },
   truck: { name: 'کامیون سایه', hp: 34, radius: 6, height: 4, heat: 0.65, score: 90 },
   spaag: { name: 'ضدهوایی خودکششی', hp: 48, radius: 6, height: 4, heat: 0.7, score: 150 },
+  hangar: { name: 'آشیانهٔ جنگنده', hp: 120, radius: 15, height: 10, heat: 0.45, score: 300 },
+  power: { name: 'نیروگاه برق', hp: 160, radius: 20, height: 14, heat: 0.7, score: 0 },
   tower: { name: 'برج فرمان سایه', hp: 210, radius: 13, height: 58, heat: 0.45, score: 500 },
   aaa: { name: 'ضدهوایی ۳۵ میلی‌متری', hp: 45, radius: 6, height: 3, heat: 0.5, score: 120 },
 };
