@@ -1,0 +1,27 @@
+{
+  "name": "sepehr",
+  "productName": "Sepehr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "سپهر: جنگ آسمان‌ها",
+  "author": "Sepehr",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit",
+    "start": "npm run build && electron .",
+    "test": "node scripts/test.mjs",
+    "dist": "npm run check && npm run build && electron-builder --config build/builder.cjs --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/three": "0.186.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "three": "0.186.1",
+    "typescript": "7.1.2",
+    "vazirmatn": "33.0.3"
+  }
+}

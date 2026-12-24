@@ -1,0 +1,5 @@
+import { build } from 'esbuild'; import { cpSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+const o = 'dist/app'; rmSync(o, { recursive: true, force: true }); mkdirSync(o + '/fonts', { recursive: true }); cpSync('static', o, { recursive: true });
+copyFileSync('node_modules/vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2', o + '/fonts/Vazirmatn.woff2'); copyFileSync('build/icon.png', 'dist/icon.png');
+const c = { bundle: true, logLevel: 'warning', legalComments: 'none' };
+await Promise.all([build({ ...c, entryPoints: ['src/main.ts'], outfile: o + '/game.js', format: 'iife', target: 'chrome130', minify: true }), build({ ...c, entryPoints: ['src/world/terrain.worker.ts'], outfile: o + '/terrain.worker.js', format: 'iife', target: 'chrome130', minify: true }), build({ ...c, entryPoints: ['electron/main.ts'], outfile: 'dist/main.cjs', platform: 'node', format: 'cjs', external: ['electron'] }), build({ ...c, entryPoints: ['electron/preload.ts'], outfile: 'dist/preload.cjs', platform: 'node', format: 'cjs', external: ['electron'] })]); console.log('ساخته شد');

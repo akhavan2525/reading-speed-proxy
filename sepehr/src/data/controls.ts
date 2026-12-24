@@ -1,0 +1,32 @@
+// [شناسه، نام، کلیدهای پیش‌فرض]
+export const ACTIONS: [string, string, string[]][] = [
+  ['throttleUp', 'افزایش قدرت موتور', ['KeyW']],
+  ['throttleDown', 'کاهش قدرت موتور', ['KeyS']],
+  ['pitchUp', 'دماغه بالا', ['ArrowDown']],
+  ['pitchDown', 'دماغه پایین', ['ArrowUp']],
+  ['rollLeft', 'غلت به چپ', ['KeyA', 'ArrowLeft']],
+  ['rollRight', 'غلت به راست', ['KeyD', 'ArrowRight']],
+  ['yawLeft', 'سکان چپ', ['KeyQ']],
+  ['yawRight', 'سکان راست', ['KeyE']],
+  ['gun', 'شلیک توپ', ['Mouse0', 'ControlRight']],
+  ['missile', 'شلیک موشک', ['Space']],
+  ['flare', 'فلر و چف', ['KeyF']],
+  ['brake', 'ترمز هوایی', ['KeyX']],
+  ['targetAir', 'هدف هوایی بعدی', ['KeyT']],
+  ['targetGround', 'هدف زمینی بعدی', ['KeyG']],
+  ['view', 'تعویض دوربین', ['KeyV']],
+  ['freeLook', 'نگاه آزاد (نگه دار)', ['Mouse2', 'KeyC']],
+  ['lookTarget', 'نگاه به هدف (نگه دار)', ['KeyN']],
+  ['seeThrough', 'دید از پشت بدنه', ['KeyB']],
+  ['tgpZoom', 'بزرگ‌نمایی دوربین هدف‌گیری', ['KeyZ']],
+  ['tgpThermal', 'دید حرارتی', ['KeyH']],
+  ['tgpPoint', 'قفل دوربین روی نقطهٔ زمین', ['KeyL']],
+  ['mfd1', 'پنجرهٔ چپ نمایشگر', ['Digit1']],
+  ['mfd2', 'پنجرهٔ وسط نمایشگر', ['Digit2']],
+  ['mfd3', 'پنجرهٔ راست نمایشگر', ['Digit3']],
+  ['gear', 'ارابهٔ فرود', ['KeyJ']],
+  ['pause', 'مکث و راهنما', ['Escape', 'KeyP']],
+  ['debug', 'اطلاعات اشکال‌زدایی', ['F2', 'Backquote']],
+];
+// دکمه‌های استاندارد Gamepad API
+export const PAD: Record<string, number> = { gun: 7, missile: 0, flare: 1, targetAir: 3, targetGround: 2, brake: 6, view: 9, pause: 8, lookTarget: 11, seeThrough: 10, throttleUp: 5, throttleDown: 4, tgpZoom: 12, tgpThermal: 13, mfd1: 14, mfd3: 15 };
