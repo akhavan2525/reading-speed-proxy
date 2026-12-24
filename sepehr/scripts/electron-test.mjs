@@ -1,7 +1,7 @@
 // آزمون سرتاسری در Electron واقعی: منو، ورودی واقعی، مکث، ذخیرهٔ روی دیسک، صداها. node scripts/electron-test.mjs <پوشهٔ عکس>
 import { createRequire } from 'node:module'; import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'; import path from 'node:path';
 const { _electron } = createRequire('/opt/node22/lib/node_modules/')('playwright'); const out = process.argv[2], ud = mkdtempSync(path.join(out, 'ud-')), R = createRequire(import.meta.url);
-const app = await _electron.launch({ executablePath: R('electron'), args: ['.', '--no-sandbox', '--windowed', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, SEPEHR_USERDATA: ud } });
+const app = await _electron.launch({ executablePath: R('electron'), args: [process.env.APP ?? '.', '--no-sandbox', '--windowed', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], env: { ...process.env, SEPEHR_USERDATA: ud } });
 const w = await app.firstWindow(), errs = []; w.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); w.on('pageerror', e => errs.push(String(e.stack).slice(0, 400)));
 const ok = (n, v, x = '') => console.log(v ? 'درست ' : 'غلط  ', n, x); const btn = t => w.locator('#ui button', { hasText: t }).first();
 await btn('بازی جدید').click(); ok('منوی اصلی', await btn('شروع مأموریت').isVisible()); ok('گزینهٔ قفل غیرفعال', await btn('نقشهٔ جهان').isDisabled());
