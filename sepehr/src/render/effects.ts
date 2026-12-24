@@ -50,19 +50,19 @@ class Particles extends Ring {
 /** دود نواری: هر تکه بین دو نمونهٔ مسیر؛ با زمان پهن می‌شود، با باد می‌رود و با خطوط مشی دیده می‌شود */
 class Trails extends Ring {
   mat = base({ uniforms: { ...G, ...R, uWind: { value: WIND } },
-    vertexShader: `attribute vec3 aA, aB, aC; attribute vec2 aT; attribute vec4 aS; uniform float uTime, uPx; uniform vec3 uWind; varying vec2 vQ, vL; varying float vA, vK; varying vec3 vC, vH;
+    vertexShader: `attribute vec3 aA, aB, aC; attribute vec2 aT; attribute vec4 aS; uniform float uTime, uPx; uniform vec3 uWind; varying vec2 vQ, vL; varying float vA, vK, vLap; varying vec3 vC, vH;
       vec3 wob(vec3 p, float a) { return p + uWind * a * min(1.0, a * 0.4) + vec3(sin(p.y * 0.11 + p.z * 0.05 + a * 0.7), sin(p.x * 0.09 + a * 0.6), cos(p.x * 0.07 + p.y * 0.1 + a * 0.8)) * a * aS.y * 0.35; }
       void main() { float a0 = uTime - aT.x, a1 = uTime - aT.y; if (a0 > aS.z || a0 < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } a1 = max(a1, 0.0);
         vec4 A = modelViewMatrix * vec4(wob(aA, a0), 1.0), B = modelViewMatrix * vec4(wob(aB, a1), 1.0), m = mix(A, B, position.y); float age = mix(a0, a1, position.y);
         vec3 s = normalize(cross(B.xyz - A.xyz + vec3(1e-4), m.xyz)); float w = aS.x + aS.y * sqrt(age); w = max(w, -m.z * 0.0006 * uPx); m.xyz += s * w * position.x; gl_Position = projectionMatrix * m;
-        vQ = vec2(position.x * 0.5 + 0.5, position.y); float k = age / aS.z; vK = k; vH = aC * step(1.0, aC.x); vL = vec2(age * 0.9, aT.x * 0.61); vA = (1.0 - k) * (1.0 - k) * aS.w * smoothstep(5.0, 26.0, -m.z); vC = mix(aC, vec3(0.24, 0.3, 0.36), smoothstep(0.0, 0.22, k)); }`,
-    fragmentShader: `uniform float uPx, uThermal, uReal; uniform sampler2D tA; uniform vec3 uSunC, uZen, uHorC; varying vec2 vQ, vL; varying float vA, vK; varying vec3 vC, vH; ${LINE_GLSL}
-      void main() { if (uReal > 0.5) { float x = vQ.x * 2.0 - 1.0, n = texture2D(tA, vec2(vL.x * 0.35 + vL.y, x * 0.16 + vL.y)).r, al = smoothstep(0.0, 0.7, (1.0 - x * x) + (n - 0.55) * 1.6) * vA * 0.85; float dk = step(1.1, vH.x) * step(vH.y, 0.5); vec3 c = mix(vec3(0.62), vec3(0.09), dk) * (uSunC * (0.3 + 0.1 * x) + uZen + uHorC * 0.5) * al + vH * 1.6 * exp(-vK * 45.0) * vA * pow(1.0 - x * x, 5.0); if (uThermal > 0.5) c = vec3(al * 0.25); gl_FragColor = vec4(c, al); return; } vec2 q = vec2(fract(vQ.x * 4.0), vQ.y), w = max(fwidth(vec2(vQ.x * 4.0, vQ.y)), vec2(1e-5)); vec2 l = edge(q, w, uPx); float soft = 1.0 - pow(abs(vQ.x * 2.0 - 1.0), 2.0);
+        vQ = vec2(position.x * 0.5 + 0.5, position.y); float k = age / aS.z; vK = k; vH = aC * step(1.0, aC.x); vL = vec2(age * 0.9, aT.x * 0.61); vA = (1.0 - k) * (1.0 - k) * (aS.w - 2.0 * step(1.5, aS.w)) * smoothstep(5.0, 26.0, -m.z); vLap = step(1.5, aS.w); vC = mix(aC, vec3(0.24, 0.3, 0.36), smoothstep(0.0, 0.22, k)); }`,
+    fragmentShader: `uniform float uPx, uThermal, uReal; uniform sampler2D tA; uniform vec3 uSunC, uZen, uHorC; varying vec2 vQ, vL; varying float vA, vK, vLap; varying vec3 vC, vH; ${LINE_GLSL}
+      void main() { if (uReal > 0.5) { float x = vQ.x * 2.0 - 1.0, n = texture2D(tA, vec2(vL.x * 0.35 + vL.y, x * 0.16 + vL.y)).r, al = smoothstep(0.0, 0.7, (1.0 - x * x) + (n - 0.55) * 1.6) * vA * 0.85 * mix(1.0, smoothstep(0.0, 0.33, vQ.y) * smoothstep(1.0, 0.67, vQ.y), vLap); float dk = step(1.1, vH.x) * step(vH.y, 0.5); vec3 c = mix(vec3(0.62), vec3(0.09), dk) * (uSunC * (0.3 + 0.1 * x) + uZen + uHorC * 0.5) * al + vH * 1.6 * exp(-vK * 45.0) * vA * pow(1.0 - x * x, 5.0); if (uThermal > 0.5) c = vec3(al * 0.25); gl_FragColor = vec4(c, al); return; } vec2 q = vec2(fract(vQ.x * 4.0), vQ.y), w = max(fwidth(vec2(vQ.x * 4.0, vQ.y)), vec2(1e-5)); vec2 l = edge(q, w, uPx); float soft = 1.0 - pow(abs(vQ.x * 2.0 - 1.0), 2.0);
         vec3 c = vC * vA * (max(l.x, l.y * 0.7) * 0.7 + soft * 0.16); if (uThermal > 0.5) c = vec3(dot(c, vec3(0.2))); gl_FragColor = vec4(c, 0.0); }` });
   constructor(max: number) { super(max, [['aA', 3], ['aB', 3], ['aC', 3], ['aT', 2], ['aS', 4]]); this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; }
-  add(a: THREE.Vector3, b: THREE.Vector3, t0: number, t1: number, s: TrailStyle) { const i = this.next(), [A, B, C, T, S] = this.attrs; A.setXYZ(i, a.x, a.y, a.z); B.setXYZ(i, b.x, b.y, b.z); C.setXYZ(i, ...s.color); T.setXY(i, t0, t1); S.setXYZW(i, s.width, s.grow, s.life, s.alpha); }
+  add(a: THREE.Vector3, b: THREE.Vector3, t0: number, t1: number, s: TrailStyle) { const i = this.next(), [A, B, C, T, S] = this.attrs; A.setXYZ(i, a.x, a.y, a.z); B.setXYZ(i, b.x, b.y, b.z); C.setXYZ(i, ...s.color); T.setXY(i, t0, t1); S.setXYZW(i, s.width, s.grow, s.life, s.alpha + (s.lap ? 2 : 0)); }
 }
-export interface TrailStyle { width: number; grow: number; life: number; alpha: number; color: P3; step: number }
+export interface TrailStyle { width: number; grow: number; life: number; alpha: number; color: P3; step: number; /** هم‌پوشانی تکه‌ها تا در پیچ درز نیفتد */ lap?: number }
 export const TRAIL: Record<string, TrailStyle> = {
   missile: { width: 0.35, grow: 1.9, life: 9, alpha: 1, color: [1.5, 0.95, 0.55], step: 24 }, damage: { width: 0.7, grow: 3, life: 6, alpha: 0.8, color: [1.2, 0.35, 0.1], step: 12 },
   debris: { width: 0.4, grow: 2, life: 3.4, alpha: 0.85, color: [1.6, 0.6, 0.15], step: 7 }, flare: { width: 0.2, grow: 1.5, life: 2.6, alpha: 0.7, color: [1.6, 1.1, 0.5], step: 6 },
@@ -70,7 +70,7 @@ export const TRAIL: Record<string, TrailStyle> = {
 };
 /** نوشتن مسیر یک جسم در استخر دود */
 export class Trail { private last = new THREE.Vector3(); private t = 0; private on = false; constructor(private fx: Effects, public style: TrailStyle) {}
-  emit(p: THREE.Vector3, active = true) { const now = G.uTime.value; if (!active) { this.on = false; return; } if (!this.on) { this.on = true; this.last.copy(p); this.t = now; return; } if (p.distanceTo(this.last) < this.style.step) return; this.fx.trails.add(this.last, p, this.t, now, this.style); this.last.copy(p); this.t = now; }
+  emit(p: THREE.Vector3, active = true) { const now = G.uTime.value; if (!active) { this.on = false; return; } if (!this.on) { this.on = true; this.last.copy(p); this.t = now; return; } if (p.distanceTo(this.last) < this.style.step) return; this.fx.trails.add(this.last, p, this.t, now, this.style); this.last.lerp(p, 1 - (this.style.lap ?? 0)); this.t = now - (now - this.t) * (this.style.lap ?? 0); }
   shift(d: THREE.Vector3) { this.last.sub(d); } }
 
 /** نقطه‌های درخشان و رسام‌ها: هر فریم از نو پر می‌شوند */
@@ -128,7 +128,7 @@ export class Effects {
 
   /** p در مختصات رندر (نسبت به مبدأ شناور) */
   explosion(kind: string, p: THREE.Vector3, vel: THREE.Vector3, camDist: number, origin: THREE.Vector3) {
-    const P = this.particles, n = (x: number) => Math.round(x * this.k), S = { air: 1, plane: 1.7, ground: 1.5, crash: 1.9, big: 3.2, fizzle: 0.25 }[kind] ?? 1, ground = kind === 'ground' || kind === 'crash' || kind === 'big';
+    const P = this.particles, n = (x: number) => Math.round(Math.min(x, 700) * this.k), S = { air: 1, plane: 1.7, ground: 1.5, crash: 1.9, big: 3.2, heavy: 5, fizzle: 0.25 }[kind] ?? 1, ground = kind === 'ground' || kind === 'crash' || kind === 'big' || kind === 'heavy';
     if (kind !== 'fizzle') this.shake = Math.max(this.shake, clamp(1.2 * S * 260 / (camDist + 160), 0, 1.6));
     this.light(p, 1.5 * S); if (kind === 'fizzle') { for (let i = 0; i < n(20); i++) P.add(p, dirIn(tmp).multiplyScalar(30).add(vel), 0.6, 2, 0, 0.08, 0.05, 0, 0.7, 0.7, 0.7); return; }
     // گلوله‌های آتش پشت سر هم، نه یکجا
@@ -143,7 +143,7 @@ export class Effects {
       for (let i = 0; i < n(90 * S); i++) { const a = Math.random() * 6.283, s = 60 + Math.random() * 90; tmp.set(Math.cos(a) * s, 4 + Math.random() * 9, Math.sin(a) * s); P.add(tmp2.copy(p).setY(p.y + 1.5), tmp, 1 + Math.random(), 1.9, 4, 0.13, 0.1, 2, 0.42, 0.3, 0.18); }
       G.uWaves.value[this.wi = (this.wi + 1) % 4].set(p.x, p.z, 5 * S, 0); if (this.hf.height(p.x + origin.x, p.z + origin.z) > 1) this.crater(p, 6.5 * S, origin);
     }
-    if (ground) { if (this.fires.length > 9) this.fires.shift(); this.fires.push({ p: p.clone(), age: 0, life: 14 + 14 * S, s: S, acc: 0 }); }
+    if (ground) { if (this.fires.length > 9) this.fires.shift(); this.fires.push({ p: p.clone(), age: 0, life: 14 + 14 * S, s: Math.min(S, 3.6), acc: 0 }); }
     if (kind !== 'ground') this.shards(p, vel, n(18 * S), 55);
   }
   private crater(p: THREE.Vector3, r: number, origin: THREE.Vector3) {

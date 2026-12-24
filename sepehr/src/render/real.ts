@@ -136,7 +136,7 @@ export const TERRAIN_REAL = `
   float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec3 nm(vec2 u) { vec3 t = texture2D(tB, u).xyz; return vec3(t.xy * 2.0 - 1.0, t.z); }
   void main() {
-    float D = length(vV); vec3 V = normalize(-vV) * mat3(viewMatrix), wp = vW + uOrigin, n = normalize(vN), col; float thermal; float rq = abs(vK.y); bool riv = rq < 1.0 && vH > 0.4, sea = riv || vH < 0.05 + fwidth(vH);
+    float D = length(vV); vec3 V = normalize(-vV) * mat3(viewMatrix), wp = vW + uOrigin, n = normalize(vN), col; float thermal; float rq = abs(vK.y); bool riv = rq < 1.0 && vH > 0.4, sea = riv || (vH < 0.05 + fwidth(vH) && !(vK.x < -1.1 && vH > -8.0));
     if (sea) {
       vec2 p = riv ? wp.xz * vec2(2.6, 1.6) + vec2(0.0, uTime * 5.0 * (1.0 - rq * 0.6)) : wp.xz; vec3 a = nm(p / 61.0 + uTime * vec2(0.011, 0.007)), b = nm(p / 23.0 - uTime * vec2(0.013, 0.021)), c = nm(p / 340.0 + uTime * 0.002); float k = 0.17 / (1.0 + D * 0.00035); n = normalize(vec3(a.x * k + b.x * k * 0.7 + c.x * k, 1.0, a.y * k + b.y * k * 0.7 + c.y * k));
       float f = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0); vec3 r = reflect(-V, n); r.y = abs(r.y), col = mix((riv ? mix(vec3(0.022, 0.06, 0.05), vec3(0.075, 0.085, 0.05), rq * rq) : vec3(0.006, 0.05, 0.07)) * (uZen + uHorC + uSunC * 0.35), skyCol(r, 0.06), f); float s = max(dot(normalize(uSunDir + V), n), 0.0); col += uSunC * (pow(s, 420.0) * 5.0 + pow(s, 60.0) * 0.12) * step(0.0, uSunDir.y);

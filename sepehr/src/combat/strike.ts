@@ -91,9 +91,11 @@ export class Strike {
   // ---------- اجرا
   fire() {
     this.budget -= this.cost(); this.time = 0; this.running = true; this.waves++; this.quiet = 0; this.shots = []; this.log = []; this.queue = this.salvos.flatMap(s => Array.from({ length: s.count }, (_, i) => ({ at: 1.5 + s.delay + i * STRIKE_WEAPONS[s.weapon].gap, s: { ...s }, i }))).sort((a, b) => a.at - b.at); this.gaps.clear();
-    if (this.dark && this.powerUp()) this.dark = false; for (const q of this.sim.sams) for (const l of q.launchers) l.rails = q.data.railCount; this.salvos = []; this.say(this.queue.length + ' پرتابه در نوبت شلیک', 'info');
+    if (this.dark && this.powerUp()) this.dark = false; for (const q of this.sim.sams) for (const l of q.launchers) l.rails = q.data.railCount; this.salvos = []; this.say(this.queue.length.toLocaleString('fa-IR') + ' پرتابه در نوبت شلیک', 'info');
   }
   private powerUp() { return this.units(this.target('power')).some(g => g.role === 'power' && g.alive); }
+  /** ثانیه تا شلیک بعدی این سکو با این پرتابه؛ سکو از پیش بلند می‌شود */
+  next(launcher: string, drone: boolean, heavy: boolean) { const q = this.queue.find(e => e.s.launcher === launcher && (e.s.weapon === 'drone') === drone && (drone || (e.s.weapon === 'multi') === heavy)); return q ? q.at - this.time : 99; }
   get total() { return this.queue.length + this.shots.filter(s => s.own).length; }
   private say(text: string, kind: LogLine['kind']) { this.log.unshift({ t: this.time, text, kind }); this.log.length = Math.min(this.log.length, 40); }
   private shot(o: Partial<Shot> & { pos: Vector3 }): Shot { const s: Shot = { id: newId(), own: true, weapon: 'drone', data: null, name: '', path: null, t: 0, ppos: o.pos.clone(), vel: v3(0, 1, 0), quat: new Quaternion(), alive: true, aim: null, end: o.pos.clone(), target: '', launcher: '', seen: 0, hidden: 0, chased: 0, warhead: false, scale: 1, prey: null, speed: 0, fate: '', ...o }; this.shots.push(s); return s; }
@@ -124,10 +126,10 @@ export class Strike {
   private arrived(s: Shot) {
     s.alive = false; s.fate = 'hit'; const S = this.sim, W = s.data!, T = this.target(s.target);
     if (W.blackout) { this.dark = true; S.bus.emit('strike-hit', { shot: s }); S.bus.emit('explosion', { pos: s.pos.clone(), vel: v3(), kind: 'fizzle' }); S.bus.emit('blackout', {}); this.say('برق قطع شد؛ رادارهای دشمن خاموش‌اند', 'own'); return; }
-    s.pos.y = S.hf.ground(s.pos.x, s.pos.z) + 1; const before = this.units(T).filter(g => g.alive).length, civ = S.stats.civilians; S.bus.emit('explosion', { pos: s.pos.clone(), vel: v3(), kind: W.damage > 200 ? 'big' : 'ground' });
+    s.pos.y = S.hf.ground(s.pos.x, s.pos.z) + 1; const before = this.units(T).filter(g => g.alive).length, civ = S.stats.civilians, was = this.state(T); S.bus.emit('explosion', { pos: s.pos.clone(), vel: v3(), kind: s.warhead ? 'heavy' : W.damage > 200 ? 'big' : 'ground' });
     for (const g of S.ground) if (g.alive) { const r = Math.max(0, Math.hypot(g.pos.x - s.pos.x, g.pos.z - s.pos.z) - g.radius * 0.6); if (r < W.blast) S.hurtGround(g, W.damage * (1 - 0.7 * r / W.blast)); }
     for (const q of S.buildings) if (q.hp > 0 && Math.hypot(q.x - s.pos.x, q.z - s.pos.z) < W.blast * 0.7 + Math.max(q.w, q.d) / 2) S.hurtBuilding(q, W.damage);
-    const n = before - this.units(T).filter(g => g.alive).length; this.hits++; S.bus.emit('strike-hit', { shot: s, killed: n, first: this.hits === 1 }); this.say(this.state(T) === 'dead' && n ? `${T.name} نابود شد` : n ? `${s.name} به ${T.name} خورد؛ ${n > 1 ? 'چند بخشش' : 'یک بخشش'} نابود شد` : `${s.name} نزدیک ${T.name} خورد`, 'own'); if (S.stats.civilians > civ) this.say('خانه‌های مردم آسیب دید', 'foe');
+    const n = before - this.units(T).filter(g => g.alive).length; this.hits++; S.bus.emit('strike-hit', { shot: s, killed: n, first: this.hits === 1 }); const gone = this.state(T) === 'dead'; if (!gone || was !== 'dead') this.say(gone ? `${T.name} نابود شد` : n ? `${s.name} به ${T.name} خورد؛ ${n > 1 ? 'چند بخشش' : 'یک بخشش'} نابود شد` : `${s.name} نزدیک ${T.name} خورد`, 'own'); if (S.stats.civilians > civ) this.say('خانه‌های مردم آسیب دید', 'foe');
   }
   private down(s: Shot, by: string) { s.alive = false; s.fate = 'shot'; this.lost++; this.sim.bus.emit('explosion', { pos: s.pos.clone(), vel: s.vel.clone().multiplyScalar(0.4), kind: 'air' }); this.sim.bus.emit('strike-lost', { shot: s }); this.say(`${s.name} را ${by} زد`, 'foe'); }
 

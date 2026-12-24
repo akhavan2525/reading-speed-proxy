@@ -67,7 +67,7 @@ class Game {
   }
   private dropWar() { this.war?.dispose(); this.war = null; this.auto = null; this.skipping = false; this.autoSpeed = 1; }
   /** پایان اتاق جنگ: نتیجهٔ حمله روی همان دنیا می‌ماند و جت راه می‌افتد */
-  private async takeoff(auto: boolean) { const K = this.strike!, war = this.war!; this.mode = 'loading'; this.audio.stopWar(); this.outcome = { id: MISSION.id, o: K.outcome() }; war.dispose(); this.war = null; war.view3.end(); this.hud.clear(); this.menus.loading('جت آمادهٔ پرواز می‌شود'); K.beginFlight(); await new Promise(r => setTimeout(r, 40)); await this.warm(); this.begin(auto); }
+  private async takeoff(auto: boolean) { const K = this.strike!, war = this.war!; this.mode = 'loading'; this.audio.stopWar(); this.outcome = { id: MISSION.id, o: K.outcome() }; war.dispose(); this.war = null; war.view3.end(); this.hud.clear(); this.hud.subtitle = null; this.radio.flush(); this.menus.loading('جت آمادهٔ پرواز می‌شود'); K.beginFlight(); await new Promise(r => setTimeout(r, 40)); await this.warm(); this.begin(auto); }
   private autoCmd(k: 'camera' | 'speed' | 'speed0' | 'take' | 'skip') {
     if (k === 'speed') this.autoSpeed = this.autoSpeed >= 4 ? 1 : this.autoSpeed * 2; if (k === 'camera') { this.view.cycleCamera(); if (this.view.mode === 'cockpit') this.view.mode = 'chase'; } if (k === 'skip') { this.audio.stopFlight(); this.skipping = true; } if (k === 'take' && this.auto) { this.auto = null; this.autoSpeed = 1; this.sim.director.auto = false; this.sim.autoLock = store.settings.autoLock; this.ctl.throttle = this.sim.player.ctrl.throttle; this.view.aim.copy(this.sim.player.vel).normalize(); this.view.mode = 'cockpit'; this.menus.hide(); this.input.start(); } return this.autoSpeed;
   }
@@ -98,7 +98,8 @@ class Game {
   private step(dt: number) {
     if (this.mode === 'menu') { this.demoStep(dt); return; } if (this.mode === 'war') { this.war!.step(dt); if (!this.war!.paused) this.radio.step(dt); return; } if (this.mode !== 'flight') return;
     if (this.auto) { const n = this.skipping ? 600 : this.autoSpeed; for (let i = 0; i < n && this.sim.status !== 'win' && this.sim.status !== 'lose'; i++) { this.auto.step(dt); this.sim.step(dt); if (this.sim.time > 900) this.sim.finish('lose', 'auto'); } if (!this.skipping) this.radio.step(dt); } else { this.ctl.step(dt); this.sim.step(dt); this.radio.step(dt); }
-    if (this.strike?.dark && this.lit && this.sim.flak.dark <= 0 && !this.strike.dead('power')) { this.lit = false; setPower(1); this.radio.say('power3'); } if (this.sim.status === 'win' || this.sim.status === 'lose') { if ((this.endHold += dt) > (this.skipping ? 0 : this.sim.status === 'win' ? 2.6 : 0.2)) this.finish(); }
+    if (this.skipping) this.view.calm();
+    if (this.strike?.dark && this.lit && this.sim.flak.dark <= 0 && !this.strike.dead('power')) { this.lit = false; setPower(2); this.radio.say('power3'); } if (this.sim.status === 'win' || this.sim.status === 'lose') { if ((this.endHold += dt) > (this.skipping ? 0 : this.sim.status === 'win' ? 2.6 : 0.2)) this.finish(); }
   }
   private render(alpha: number, dt: number) {
     if (this.mode === 'loading') return; const fly = this.mode === 'flight', v = this.view, R = this.engine.renderer; R.info.reset(); this.input.poll(); if (this.mode === 'war') { const w = this.war!; v.frame(w.speed > 1 ? 1 : alpha, dt * (w.phase === 'strike' ? w.speed : 1), w.paused); this.engine.render(false); w.render(dt); const f = w.view3.focus; this.audio.updateWar(w.view3.mode === 'map', f, w.strike.running, 0.75); this.input.endFrame(); return; } if (fly && this.auto) v.aim.copy(this.sim.player.vel).normalize(); else if (fly) { this.actions(); if (this.mode === 'flight') this.ctl.look(); }

@@ -21,11 +21,11 @@ export function droneTruckBlueprint(): Blueprint {
 /** پهپاد بال‌مثلثی با ملخ عقب، دماغه رو به z- */
 export function droneQuads(): Quad[] {
   const half = wing([{ x: 0.12, y: 0, z: -1.0, c: 2.5, t: 0.1 }, { x: 1.35, y: 0, z: 0.75, c: 0.95, t: 0.06 }], 5, 5), fin = wing([{ x: 1.35, y: -0.32, z: 1.0, c: 0.75, t: 0.05 }, { x: 1.36, y: 0.42, z: 1.15, c: 0.55, t: 0.05 }], 2, 2);
-  return [...loft([{ z: -1.75, w: 0.02, h: 0.02 }, { z: -1.45, w: 0.17, h: 0.17 }, { z: -0.6, w: 0.24, h: 0.24 }, { z: 1.2, w: 0.2, h: 0.2 }, { z: 1.55, w: 0.1, h: 0.1 }], 12, 0.25), ...half, ...mirror(half), ...fin, ...mirror(fin), ...tube([0, 0, 1.62], [0, 0, 1.64], 0.62, 0.02, 14)];
+  return [...loft([{ z: -1.75, w: 0.02, h: 0.02 }, { z: -1.45, w: 0.17, h: 0.17 }, { z: -0.6, w: 0.24, h: 0.24 }, { z: 1.2, w: 0.2, h: 0.2 }, { z: 1.55, w: 0.1, h: 0.1 }], 12, 0.25), ...half, ...mirror(half), ...fin, ...mirror(fin), ...box(0, 0, 1.63, 1.24, 0.11, 0.03, 6, 1, 1), ...tube([0, 0, 1.55], [0, 0, 1.75], 0.09, 0.03, 10)];
 }
 /** کروز: بدنهٔ استوانه‌ای، بال باز، ورودی هوای زیر شکم */
-export function cruiseQuads(): Quad[] {
-  const w = wing([{ x: 0.26, y: 0, z: -0.45, c: 0.75, t: 0.09 }, { x: 1.7, y: 0.03, z: -0.05, c: 0.5, t: 0.08 }], 5, 3), o: Quad[] = [...loft([{ z: -3.2, w: 0.02, h: 0.02 }, { z: -2.95, w: 0.17, h: 0.17 }, { z: -2.4, w: 0.29, h: 0.29 }, { z: 2.2, w: 0.29, h: 0.29 }, { z: 3.0, w: 0.2, h: 0.2 }], 16, 0.3), ...w, ...mirror(w), ...box(0, -0.38, 1.0, 0.3, 0.24, 1.2, 2, 1, 4, 0.8)];
+export function cruiseQuads(open = true): Quad[] {
+  const w = wing([{ x: 0.26, y: 0, z: -0.45, c: 0.75, t: 0.09 }, { x: 1.7, y: 0.03, z: -0.05, c: 0.5, t: 0.08 }], 5, 3), o: Quad[] = [...loft([{ z: -3.2, w: 0.02, h: 0.02 }, { z: -2.95, w: 0.17, h: 0.17 }, { z: -2.4, w: 0.29, h: 0.29 }, { z: 2.2, w: 0.29, h: 0.29 }, { z: 3.0, w: 0.2, h: 0.2 }], 16, 0.3), ...(open ? [...w, ...mirror(w)] : []), ...box(0, -0.38, 1.0, 0.3, 0.24, 1.2, 2, 1, 4, 0.8)];
   for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); o.push(...wing([{ x: c * 0.24, y: s * 0.24, z: 2.25, c: 0.55, t: 0.06 }, { x: c * 0.72, y: s * 0.72, z: 2.5, c: 0.36, t: 0.05 }], 2, 2)); } return o;
 }
 /** بالستیک: بدنهٔ دو پله و دماغهٔ چندسرجنگی */
@@ -34,7 +34,7 @@ export function ballisticQuads(): Quad[] {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); o.push(...wing([{ x: c * 0.72, y: s * 0.72, z: 3.7, c: 1.2, t: 0.05 }, { x: c * 1.35, y: s * 1.35, z: 4.5, c: 0.6, t: 0.04 }], 2, 2)); } return o;
 }
 export const warheadQuads = (): Quad[] => loft([{ z: -4.2, w: 0.05, h: 0.05 }, { z: -2.8, w: 0.55, h: 0.55 }, { z: 1.6, w: 1.5, h: 1.5 }, { z: 2.1, w: 1.35, h: 1.35 }], 16, 0.7);
-export const GEO = { drone: () => quadGeometry(droneQuads()), cruise: () => quadGeometry(cruiseQuads()), graphite: () => quadGeometry(cruiseQuads()), multi: () => quadGeometry(ballisticQuads()), warhead: () => quadGeometry(warheadQuads()), sam: () => quadGeometry(missileQuads(5, 0.18)) };
+export const GEO = { drone: () => quadGeometry(droneQuads()), cruise: () => quadGeometry(cruiseQuads()), graphite: () => quadGeometry(cruiseQuads()), folded: () => quadGeometry(cruiseQuads(false)), multi: () => quadGeometry(ballisticQuads()), warhead: () => quadGeometry(warheadQuads()), sam: () => quadGeometry(missileQuads(5, 0.18)) };
 
 /** آشیانهٔ هلالی با درِ باز؛ دهانه رو به z- (سمت باند) */
 export function hangarBlueprint(): Blueprint {
@@ -46,9 +46,14 @@ export function hangarBlueprint(): Blueprint {
 }
 /** نیروگاه: سالن توربین، دودکش‌ها، ترانس‌ها و دکل‌های برق */
 export function powerBlueprint(): Blueprint {
-  const B = new Blueprint(); B.add('body', box(0, 8, 0, 46, 16, 24, 20, 7, 10), box(0, 17.2, 0, 40, 2.4, 9, 16, 1, 4), box(31, 5, 2, 15, 10, 18, 6, 4, 8), box(-32, 4, -4, 14, 8, 12, 6, 3, 5)).add('cockpit', ...[-1, 1].map(s => patch([-21, 10, s * 12.03], [21, 10, s * 12.03], [21, 13.4, s * 12.03], [-21, 13.4, s * 12.03], 24, 2)));
-  for (const x of [-13, 5, 23]) B.add('wing', tube([x, 0, 24], [x, 44, 24], 2.6, 1.9, 22, 14), tube([x, 38, 24], [x, 40, 24], 2.3, 2.25, 22), tube([x, 9, 12], [x, 9, 23], 1.1, 1.1, 12, 4)); for (const x of [-34, -24]) B.add('body', tube([x, 0, 22], [x, 10, 22], 5, 5, 24, 5), tube([x, 10, 22], [x, 11.4, 22], 5, 0.1, 24, 2));
+  const B = new Blueprint(); B.add('store', box(0, 8, 0, 46, 16, 24, 20, 7, 10), box(0, 17.2, 0, 40, 2.4, 9, 16, 1, 4), box(31, 5, 2, 15, 10, 18, 6, 4, 8), box(-32, 4, -4, 14, 8, 12, 6, 3, 5)).add('cockpit', ...[-1, 1].map(s => patch([-21, 10, s * 12.03], [21, 10, s * 12.03], [21, 13.4, s * 12.03], [-21, 13.4, s * 12.03], 24, 2)));
+  for (const x of [-13, 5, 23]) B.add('wing', tube([x, 0, 24], [x, 44, 24], 2.6, 1.9, 22, 14), tube([x, 38, 24], [x, 40, 24], 2.3, 2.25, 22), tube([x, 9, 12], [x, 9, 23], 1.1, 1.1, 12, 4)); for (const x of [-34, -24]) B.add('store', tube([x, 0, 22], [x, 10, 22], 5, 5, 24, 5), tube([x, 10, 22], [x, 11.4, 22], 5, 0.1, 24, 2));
   for (let i = 0; i < 5; i++) { const x = -26 + i * 12, z = -26; B.add('engine', box(x, 2.4, z, 5.6, 4, 3.6, 6, 4, 4), box(x, 2.2, z + 2.4, 5, 3, 0.7, 10, 1, 1)); for (const d of [-1.7, 0, 1.7]) B.add('store', tube([x + d, 4.4, z], [x + d, 7, z], 0.32, 0.2, 10, 6)); B.add('dark', box(x, 0.2, z, 8, 0.4, 6, 3, 1, 3)); }
+  // جزئیات سالن: ستونک‌ها، سقف فلزی، درها، دریچه‌ها، نوار دودکش‌ها و کمربند مخزن‌ها
+  for (const g of [-1, 1]) { for (let x = -22; x <= 22; x += 4) B.add('wing', box(x, 5, g * 12.2, 0.5, 9.6, 0.5, 1, 4, 1), box(x, 14.8, g * 12.2, 0.5, 2.4, 0.5)); for (const x of [-15, -3, 11]) B.add('dark', box(x + 1, 2.6, g * 12.1, 3, 5.2, 0.3, 3, 5, 1)); B.add('wing', box(0, 16.1, g * 11.4, 47, 0.5, 1.8, 20, 1, 1), box(31, 10.1, 2 + g * 8.6, 16, 0.4, 1.2, 6, 1, 1)); for (let x = -17; x <= 17; x += 4.8) B.add('dark', box(x, 17.2, g * 4.55, 3, 1.3, 0.2, 3, 2, 1)); }
+  B.add('wing', box(0, 16.15, 0, 44, 0.3, 21, 22, 1, 6), box(31, 10.2, 2, 13, 0.3, 15, 6, 1, 6), box(-32, 8.2, -4, 13, 0.3, 11, 6, 1, 4), ...[-14, 0, 14].map(x => tube([x, 18.4, 0], [x, 20.6, 0], 1.7, 1.7, 14, 2)), ...[26, 31, 36].map(x => box(x, 11.2, 2, 3, 1.8, 6, 3, 2, 4)));
+  for (const x of [-13, 5, 23]) for (const y of [31, 36, 41]) { const r = 2.62 - 0.7 * y / 44; B.add('store', tube([x, y, 24], [x, y + 2.4, 24], r + 0.06, r + 0.02, 22, 1)); }
+  for (const x of [-34, -24]) { for (const y of [0.3, 3.4, 6.6, 9.6]) B.add('wing', tube([x, y, 22], [x, y + 0.35, 22], 5.12, 5.12, 24)); B.add('dark', box(x + 0.4, 5, 16.9, 0.9, 10, 0.12, 2, 14, 1)); } B.add('engine', box(-29, 0.6, 14.6, 24, 1.2, 0.8, 14, 2, 1), box(-41.4, 0.6, 22, 0.8, 1.2, 15, 1, 2, 9));
   const L: Quad[] = [], pyl = (px: number, pz: number) => { const H = 34, w = (y: number) => 2.8 - 2.2 * y / H, S = [[1, 1], [1, -1], [-1, -1], [-1, 1]], p = (k: number, y: number): P3 => [px + S[k % 4][0] * w(y), y, pz + S[k % 4][1] * w(y)]; for (let y = 0; y < H - 1; y += H / 8) { const n = y + H / 8; for (let k = 0; k < 4; k++) L.push(...tube(p(k, y), p(k, n), 0.17, 0.15, 5), ...tube(p(k, y), p(k + 1, n), 0.08, 0.08, 4), ...tube(p(k + 1, y), p(k, n), 0.08, 0.08, 4)); } for (const y of [22, 27, 32]) L.push(...box(px, y, pz, 0.5, 0.5, 15 - (y - 22) * 0.5, 1, 1, 8)); };
-  for (const x of [-40, 0, 40]) pyl(x, -44); for (const s of [-1, 1]) for (const y of [22, 27]) for (const a of [-40, 0]) { let q: P3 = [a, y, -44 + s * 6.5]; for (let i = 1; i <= 8; i++) { const u = i / 8, n: P3 = [a + 40 * u, y - 3.4 * 4 * u * (1 - u), -44 + s * 6.5]; L.push(...tube(q, n, 0.06, 0.06, 4)); q = n; } } B.add('dark', L); B.add('engine', box(0, 0.05, 0, 104, 0.1, 104, 12, 1, 12)); return B;
+  for (const x of [-40, 0, 40]) pyl(x, -44); for (const s of [-1, 1]) for (const y of [22, 27]) for (const a of [-40, 0]) { let q: P3 = [a, y, -44 + s * 6.5]; for (let i = 1; i <= 8; i++) { const u = i / 8, n: P3 = [a + 40 * u, y - 3.4 * 4 * u * (1 - u), -44 + s * 6.5]; L.push(...tube(q, n, 0.06, 0.06, 4)); q = n; } } B.add('dark', L); return B;
 }

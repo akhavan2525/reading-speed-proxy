@@ -95,7 +95,7 @@ export class View {
   /** در اتاق جنگ دوربین و موشک‌ها دست این است؛ در پرواز تهی */
   war: WarView | null = null; scene: (() => void) | null = null;
   constructor(readonly engine: Engine, readonly sim: Sim, readonly q: Quality, readonly pal: typeof PALETTE, scheme: { body: string; wing: string; paint: string }, mood: keyof typeof MOODS, public shakeScale: number, public flashScale: number) {
-    const real = LOOK.real; G.uReal.value = real ? 1 : 0; engine.setLook(real, AIR[mood].expo); this.shadow = real && q.shadow ? new PlaneShadow() : null; RU.uShOn.value = 0; RU.uPower.value = 1;
+    const real = LOOK.real; G.uReal.value = real ? 1 : 0; engine.setLook(real, AIR[mood].expo); this.shadow = real && q.shadow ? new PlaneShadow() : null; RU.uShOn.value = 0; RU.uPower.value = 2;
     this.mOwn = real ? realMaterial('store', '#c9ccce', { heat: 0.8 }) : wireMaterial('#ffffff', { heat: 0.8 }); this.mFoe = real ? realMaterial('store', '#d8d4c8', { heat: 0.8 }) : wireMaterial('#ff9a8a', { heat: 0.8, gain: 1.4 });
     const W = engine.world; W.clear(); this.origin.copy(sim.player.pos).round(); this.fx = new Effects(q, sim.hf); this.terrain = new Terrain(MISSION.terrain, q.cells, q.split, q.view, q.treeFar); this.sky = new Sky(q.clouds, 11); this.sky.setMood(mood); this.terrain.setMood(MOODS[mood], this.sky.sun); G.uFog.value = 1.15 / q.view * 1.9 * (real ? 0.8 : 1);
     this.scenery = new Scenery(engine.renderer, sim.hf, sim.buildings, q); W.add(this.sky.group, this.terrain.group, this.scenery.group, this.fx.group);
@@ -175,7 +175,7 @@ export class View {
     ipos.lerpVectors(pl.ppos, pl.pos, alpha); iquat.slerpQuaternions(pl.pquat, pl.quat, alpha); this.updateCamera(pl, ipos, iquat, dt);
     this.fx.group.userData.cam = this.engine.camera.position; const B = this.fx.beams; B.begin();
     for (const p of s.planes) {
-      const vis = this.planes.get(p.id); if (!vis) continue; if (!p.alive || this.war) { vis.root.visible = false; continue; }
+      const vis = this.planes.get(p.id); if (!vis) continue; if (!p.alive || this.war) { vis.root.visible = false; continue; } vis.root.visible = true;
       const pos = tp.lerpVectors(p.ppos, p.pos, alpha), qt = tq.slerpQuaternions(p.pquat, p.quat, alpha), d = pos.distanceTo(this.camPos); vis.root.position.copy(pos).sub(O); vis.root.quaternion.copy(qt); if (p === pl && this.active !== 'orbit' && this.active !== 'cockpit') { const k = this.rough * 0.011 + smooth(0.2, 0.42, p.alpha) * 0.012, t = G.uTime.value; vis.root.quaternion.multiply(q.setFromEuler(eul.set(Math.sin(t * 7.3) * Math.sin(t * 2.9) * k, 0, Math.sin(t * 5.1 + 1) * Math.sin(t * 3.3) * k * 1.8, 'XYZ'))); }
       const far = p === pl ? 1 : 1 + clamp((d - 500) / 2600) * 1.3; vis.root.scale.setScalar(far); const ck = p === pl && this.active === 'cockpit'; vis.pose(p, d / far, ck); if (!paused) vis.effects(p, this.fx, O, vis.root.position, qt, d, ck);
     }
@@ -206,6 +206,8 @@ export class View {
     this.war?.frame(simDt, alpha); B.end(); this.fx.update(simDt, O); this.terrain.update(this.camPos, O); this.scenery.update(this.camPos, O); this.sky.update(O, this.camPos); RU.uOrigin.value.copy(O); const me = this.planes.get(pl.id); if (this.shadow && me) this.shadow.render(this.engine.renderer, this.engine.world, me.root.position, pl.alive && this.active !== 'cockpit' && !this.war);
     const gr = this.engine.grade.uniforms; this.black = damp(this.black, pl.alive ? smooth(6.6, 9.4, pl.g) * 0.62 : 0, pl.g > 6 ? 0.55 : 1.6, simDt); this.red = damp(this.red, pl.alive ? smooth(-1.4, -3, pl.g) : 0, 2, simDt); this.hitFlash *= Math.exp(-simDt * 3.5); const demo = this.active === 'orbit' || this.war ? 0 : 1; gr.uBlack.value = this.black * demo; gr.uRed.value = this.red * demo; gr.uHit.value = this.hitFlash * this.flashScale;
   }
+  /** اثرهای ضربه و جی از تصویر پاک می‌شوند (بعد از پرش به نتیجه) */
+  calm() { this.hitFlash = this.red = this.black = 0; }
   private flash: { p: THREE.Vector3; t: number }[] = [];
   private mOwn: WireMat; private mFoe: WireMat;
 

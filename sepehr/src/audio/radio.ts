@@ -31,6 +31,8 @@ export class Radio {
     const ok = BANTER.filter(b => b.when === when && (!b.mission || b.mission === MISSION.id) && (this.s.chatter || b.lines.every(l => !FOE[l[0]]))); let l = ok.filter(b => !heard.has(b.id)); if (!l.length) { if (when !== 'fight' && when !== 'ace') return; ok.forEach(b => heard.delete(b.id)); l = ok; } if (!l.length) return;
     const b = l[Math.floor(Math.random() * l.length)]; heard.add(b.id); b.lines.forEach(([who, fa], i) => { const foe = !!FOE[who]; this.q.push({ who: foe ? 'شنود ' + FOE[who] : who, text: plain(fa), voice: `${foe || this.s.radioLang === 'en' ? 'en_' : ''}b_${b.id}_${i}`, foreign: foe, extra: true, urgent: false, ttl: 30 }); }); this.gap = 3;
   }
+  /** از اتاق جنگ تا کابین: پیام‌های مانده کنار می‌روند */
+  flush() { this.q = []; this.busy = 0; }
   private play(m: Msg) { this.hud.say(m.who, m.text); this.busy = Math.max(1.4 + m.text.length * 0.02, this.audio.radio(m.voice, m.foreign)) + (m.extra ? 0.18 : 0.35); }
   step(dt: number) { this.t += dt; this.gap -= dt; this.tick(); if ((this.busy -= dt) > 0) { for (const m of this.q) m.ttl -= m.foreign ? dt : dt * 0.4; this.q = this.q.filter(m => m.ttl > 0); return; } const m = this.q.shift(); if (m) { this.play(m); return; }
     const s = this.sim; if (!s || s.status !== 'play' || s.director.def.kind === 'strike' || (this.talk -= dt) > 0 || s.threats().length) return; const foes = s.alerted ? s.enemies().filter(e => e.pos.distanceTo(s.player.pos) < 14000) : [], kind = s.director.def.kind;
