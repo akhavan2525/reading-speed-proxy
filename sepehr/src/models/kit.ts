@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { wireMaterial, type WireMat } from '../render/wire';
+import { realMaterial } from '../render/real';
 
 export type P3 = [number, number, number];
 export type Quad = [P3, P3, P3, P3];
@@ -136,6 +137,13 @@ export interface MovingPart { mesh: THREE.Mesh; axis: THREE.Vector3; home: THREE
 export interface Model { group: THREE.Group; parts: Map<string, MovingPart> }
 export function rotatePart(m: Model, name: string, angle: number) { const p = m.parts.get(name); if (p) p.mesh.quaternion.setFromAxisAngle(p.axis, angle); }
 export type MatSet = Record<Channel, WireMat>;
+/** جنس‌های واقعی هواپیما */
+export function jetSet(p: { body: string; wing: string; tape: string; metal: number; rough: number; carbon: number }, id: string): MatSet {
+  const jet = id === 'f35' ? 0 : 1, o = { tape: p.tape, metal: p.metal, rough: p.rough, carbon: p.carbon, jet, canopy: (jet ? [-5.2, -2.8, 0.36, 0.5] : [-5.1, -2.5, 0.42, 0.42]) as [number, number, number, number] };
+  return { body: realMaterial('skin', p.body, { ...o, heat: 0.42 }), wing: realMaterial('skin', p.wing, { ...o, heat: 0.34 }), cockpit: realMaterial('glass', jet ? '#9fb4bd' : '#d79a3c', { metal: jet ? 0.3 : 0.5, heat: 0.5 }), dark: realMaterial('dark', '#141517', { heat: 0.45 }), engine: realMaterial('engine', '#000', { heat: 1 }), store: realMaterial('store', '#c3c6c8', { heat: 0.3 }) };
+}
+/** جنس‌های واقعی تجهیزات زمینی */
+export function groundSet(): MatSet { return { body: realMaterial('truck', '#5c5f41', { tape: '#8a7750' }), wing: realMaterial('metal', '#6d7466', { emit: 1 }), cockpit: realMaterial('glass', '#7d959c', { metal: 0.85 }), dark: realMaterial('dark', '#1c1b19'), engine: realMaterial('sand', '#9c8560'), store: realMaterial('store', '#dcdcd4') }; }
 export function materialSet(body: string, wingCol: string, cockpit: string): MatSet {
   return { body: wireMaterial(body, { heat: 0.42 }), wing: wireMaterial(wingCol, { heat: 0.34 }), cockpit: wireMaterial(cockpit, { heat: 0.5, gain: 1.05 }), dark: wireMaterial(body, { gain: 0.35, heat: 0.45 }), engine: wireMaterial('#7a8cff', { heat: 1, gain: 1 }), store: wireMaterial('#F4F0E6', { heat: 0.3, gain: 0.85 }) };
 }

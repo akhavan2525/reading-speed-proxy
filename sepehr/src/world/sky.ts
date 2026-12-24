@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { G, ghostMaterial } from '../render/wire';
 import { MOODS } from '../data/palette';
 import { DEG } from '../core/math';
+import { LOOK, cloudMaterial, setAir, skyMaterial } from '../render/real';
 import { createRng } from '../core/rng';
 import { cubeSphere, quadGeometry } from '../models/kit';
 
 /** آسمان تیره با نوار افق، ستاره، خورشید یا ماه وایرفریم و ابرهای مشی */
 export class Sky {
+  private real = LOOK.real; private puffs: { p: THREE.Vector3; s: number; d: number[]; k: number }[] = []; private pg: THREE.InstancedBufferGeometry | null = null; private pm: THREE.ShaderMaterial | null = null; private sortT = 0;
   group = new THREE.Group(); sun = new THREE.Vector3(); private dome: THREE.Mesh; private mat: THREE.ShaderMaterial; private clouds: THREE.InstancedMesh; private cp: THREE.Vector4[] = []; private cm: ReturnType<typeof ghostMaterial>;
   constructor(count: number, seed: number) {
     this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false,
@@ -24,16 +26,26 @@ export class Sky {
             col = mix(col, uSunCol * (0.06 + line * 0.75), step(ang, 1.0 + fw)); }
           if (uThermal > 0.5) col = vec3(0.004);
           gl_FragColor = vec4(col, 1.0); }` });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.group.add(this.dome);
+    if (this.real) this.buildReal(count, seed); this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.real ? this.dm! : this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = this.real ? 1 : -10; this.group.add(this.dome);
     const r = createRng(seed), puffs = count * 5; this.cm = ghostMaterial('#35556b', 0.3); this.clouds = new THREE.InstancedMesh(quadGeometry(cubeSphere(1, 6)), this.cm, puffs); this.clouds.frustumCulled = false;
     const m = new THREE.Matrix4(), qn = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     for (let i = 0; i < count; i++) { const a = r() * 6.28, d = 2500 + Math.sqrt(r()) * 24000, cx = Math.cos(a) * d, cz = Math.sin(a) * d, y = 2700 + r() * 1700, S = r.range(260, 620); for (let j = 0; j < 5; j++) { s.set(S * r.range(0.6, 1.2), S * r.range(0.16, 0.3), S * r.range(0.5, 1)); p.set(cx + r.range(-1, 1) * S * 1.3, y + r.range(-0.1, 0.16) * S, cz + r.range(-1, 1) * S); m.compose(p, qn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 3), s); this.clouds.setMatrixAt(i * 5 + j, m); this.cp.push(new THREE.Vector4(p.x, p.y, p.z, s.x)); } }
-    this.group.add(this.clouds);
+    if (!this.real) this.group.add(this.clouds);
   }
+  private dm: THREE.ShaderMaterial | null = null;
+  private buildReal(count: number, seed: number) {
+    this.dm = skyMaterial(); this.pm = cloudMaterial(); const r = createRng(seed + 1);
+    for (let i = 0; i < count; i++) { const a = r() * 6.28, d = 3000 + Math.sqrt(r()) * 26000, cx = Math.cos(a) * d, cz = Math.sin(a) * d, y = 2900 + r() * 1300, S = r.range(420, 1050); for (let j = 0; j < 9; j++) { const t = r.range(-1, 1), top = j < 5 ? 0 : 1; this.puffs.push({ p: new THREE.Vector3(cx + t * S * 1.5, y + top * S * r.range(0.12, 0.34) * (1 - Math.abs(t)), cz + r.range(-0.8, 0.8) * S), s: S * r.range(0.5, 0.85) * (1 - top * 0.25), d: [r(), r(), top ? 0.35 : -0.25, r.range(0.42, 0.62)], k: 0 }); } }
+    const g = this.pg = new THREE.InstancedBufferGeometry(), n = this.puffs.length; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (const k of ['aC', 'aD']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); g.instanceCount = n;
+    const m = new THREE.Mesh(g, this.pm); m.frustumCulled = false; m.renderOrder = 2; this.group.add(m); this.pmesh = m;
+  }
+  private pmesh: THREE.Mesh | null = null;
+  /** از دور به نزدیک، تا ابرها درست روی هم بیفتند */
+  private sort(cam: THREE.Vector3) { const C = this.pg!.getAttribute('aC') as THREE.InstancedBufferAttribute, D = this.pg!.getAttribute('aD') as THREE.InstancedBufferAttribute; for (const p of this.puffs) p.k = p.p.distanceToSquared(cam); this.puffs.sort((a, b) => b.k - a.k); this.puffs.forEach((p, i) => { C.setXYZW(i, p.p.x, p.p.y, p.p.z, p.s); D.setXYZW(i, p.d[0], p.d[1], p.d[2], p.d[3]); }); C.needsUpdate = D.needsUpdate = true; }
   setMood(id: keyof typeof MOODS) {
     const m = MOODS[id], u = this.mat.uniforms, a = m.sunAz * DEG, e = m.sunEl * DEG; this.sun.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
-    u.uHor.value.set(m.horizon); u.uGlow.value.set(m.glow); u.uSunCol.value.set(m.sun); u.uSunDir.value.copy(this.sun); u.uSunSize.value = m.sunSize; u.uStars.value = m.stars; G.uFogCol.value.set(m.fog); this.cm.uniforms.uColor.value.set(m.cloud);
+    u.uHor.value.set(m.horizon); u.uGlow.value.set(m.glow); u.uSunCol.value.set(m.sun); u.uSunDir.value.copy(this.sun); u.uSunSize.value = m.sunSize; u.uStars.value = m.stars; G.uFogCol.value.set(m.fog); this.cm.uniforms.uColor.value.set(m.cloud); if (this.real) setAir(id, this.sun);
   }
-  update(origin: THREE.Vector3) { this.clouds.position.copy(origin).negate(); }
-  dispose() { this.dome.geometry.dispose(); this.mat.dispose(); this.clouds.geometry.dispose(); this.cm.dispose(); this.group.removeFromParent(); }
+  update(origin: THREE.Vector3, cam: THREE.Vector3) { this.clouds.position.copy(origin).negate(); if (this.real) { this.pmesh!.position.copy(this.clouds.position); if (this.sortT-- <= 0) { this.sortT = 90; this.sort(cam); } } }
+  dispose() { this.dome.geometry.dispose(); this.mat.dispose(); this.clouds.geometry.dispose(); this.cm.dispose(); this.pg?.dispose(); this.pm?.dispose(); this.dm?.dispose(); this.group.removeFromParent(); }
 }

@@ -41,7 +41,7 @@ export class Engine {
     const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: q.msaa });
     const c = this.composer = new EffectComposer(this.renderer, rt); c.setPixelRatio(1);
     c.addPass(new RenderPass(this.world, this.camera)); c.addPass(this.overlay = new OverlayPass(this.cockpit, this.cockpitCam)); this.overlay.enabled = false;
-    this.bloom = this.bloomOn ? new UnrealBloomPass(new THREE.Vector2(16, 16), 0.42, 0.45, 0.55) : null; if (this.bloom) c.addPass(this.bloom);
+    this.bloom = this.bloomOn ? new UnrealBloomPass(new THREE.Vector2(16, 16), 0.42, 0.45, 0.55) : null; if (this.bloom) c.addPass(this.bloom); this.tuneBloom();
     c.addPass(this.grade = new ShaderPass(Grade)); c.addPass(new OutputPass()); this.resize();
   }
   resize() {
@@ -53,5 +53,8 @@ export class Engine {
     for (const cam of [this.camera, this.cockpitCam]) { cam.aspect = cw / ch; cam.updateProjectionMatrix(); }
     this.grade.uniforms.uAspect.value = cw / ch; G.uPx.value = Math.max(0.9, this.height / 1080);   // ضخامت خط در 4K هم همان‌قدر دیده شود
   }
+  /** ظاهر واقعی: نگاشت رنگ سینمایی و درخشش فقط برای نورهای واقعاً تند */
+  setLook(real: boolean, exposure: number) { this.real = real; this.renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; this.renderer.toneMappingExposure = real ? exposure : 1; this.tuneBloom(); }
+  private real = false; private tuneBloom() { const b = this.bloom; if (b) { b.strength = this.real ? 0.2 : 0.42; b.radius = this.real ? 0.6 : 0.45; b.threshold = this.real ? 1.6 / this.renderer.toneMappingExposure : 0.55; } }
   render(cockpitVisible: boolean) { this.overlay.enabled = cockpitVisible; this.camera.far = this.q.view * 1.3; this.composer.render(); }
 }

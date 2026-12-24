@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, LINE_GLSL } from '../render/wire';
+import { LOOK, TERRAIN_REAL, lights } from '../render/real';
 import type { TerrainParams } from './heightfield';
 import type { MOODS } from '../data/palette';
 
@@ -13,16 +14,17 @@ export class Terrain {
     this.index = Terrain.makeIndex(n);
     for (let i = 0; i < 3; i++) { const w = new Worker('terrain.worker.js'); w.postMessage({ init: P }); w.onmessage = e => this.receive(e.data); this.workers.push(w); }
     this.material = new THREE.ShaderMaterial({
-      uniforms: { ...G, uLand: { value: new THREE.Color() }, uDesert: { value: new THREE.Color() }, uPeak: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uS0: { value: 25 }, uD0: { value: 420 }, uGain: { value: 1 }, uBoost: { value: 0 } },
+      uniforms: { ...(LOOK.real ? lights() : G), uLand: { value: new THREE.Color() }, uDesert: { value: new THREE.Color() }, uPeak: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uS0: { value: 25 }, uD0: { value: 420 }, uGain: { value: 1 }, uBoost: { value: 0 } },
+      side: LOOK.real ? THREE.DoubleSide : THREE.FrontSide,
       vertexShader: `
-        attribute float aB; uniform float uTime; uniform vec4 uWaves[4]; varying vec2 vP; varying vec3 vN, vW, vV; varying float vH, vB;
+        ${LOOK.real ? 'uniform vec3 uOrigin;' : 'const vec3 uOrigin = vec3(0.0);'} attribute float aB; uniform float uTime; uniform vec4 uWaves[4]; varying vec2 vP; varying vec3 vN, vW, vV; varying float vH, vB;
         void main() {
           vec3 p = position; vP = p.xz; vH = p.y; vB = aB; vN = normal; vec4 w = modelMatrix * vec4(p, 1.0);
           for (int i = 0; i < 4; i++) { vec4 s = uWaves[i]; if (s.w >= 0.0 && s.w < 2.5) { float d = distance(w.xz, s.xy), r = s.w * 330.0; w.y += s.z * sin((d - r) * 0.045) * exp(-pow((d - r) / 75.0, 2.0)) * exp(-s.w * 1.5); } }   // موجی که مش زمین را بالا و پایین می‌برد
-          if (p.y <= 0.0 && aB > -1.0) w.y += 1.6 * sin(p.x * 0.021 + uTime * 0.9) + 1.3 * sin(p.z * 0.027 - uTime * 1.1);
+          if (p.y <= 0.0 && aB > -1.0) { vec2 q = ${LOOK.real ? 'w.xz + uOrigin.xz' : 'p.xz'}; w.y += 1.6 * sin(q.x * 0.021 + uTime * 0.9) + 1.3 * sin(q.y * 0.027 - uTime * 1.1); }
           vW = w.xyz; vec4 mv = viewMatrix * w; vV = mv.xyz; gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: `
+      fragmentShader: LOOK.real ? TERRAIN_REAL : `
         uniform vec3 uLand, uDesert, uPeak, uSea, uSun, uFogCol; uniform float uFog, uTime, uThermal, uPx, uS0, uD0, uGain, uBoost; uniform vec4 uLights[6];
         varying vec2 vP; varying vec3 vN, vW, vV; varying float vH, vB; ${LINE_GLSL}
         float grid(vec2 p, vec2 dp, float s) { vec2 w = max(dp / s, vec2(1e-5)); vec2 l = edge(fract(p / s), w, uPx); return max(l.x, l.y); }

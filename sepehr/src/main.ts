@@ -3,6 +3,7 @@ import { Loop } from './core/loop';
 import { Input } from './core/input';
 import { store, native, activeDifficulty } from './core/save';
 import { Engine } from './render/engine';
+import { AIR, LOOK } from './render/real';
 import { G } from './render/wire';
 import { View } from './render/view';
 import { Cockpit } from './render/cockpit';
@@ -41,7 +42,7 @@ class Game {
   applyVideo() { const s = store.settings, r = s.display.render === 'native' ? null : s.display.render.split('x').map(Number) as [number, number]; if (!s.autoScale) this.engine.dynScale = 1; this.engine.configure(QUALITY[s.quality] ?? QUALITY.high, s.bloom, r); this.loop.fpsCap = s.display.fpsCap; if (this.view) { this.view.shakeScale = s.shake; this.view.flashScale = s.flash; } }
   applyLook() { if (this.mode === 'menu') this.buildDemo(); }
 
-  private makeView(mood: keyof typeof MOODS) { const s = store.settings, sch = SCHEMES.find(x => x.id === store.profile.scheme) ?? SCHEMES[0]; this.view?.dispose(); this.view = new View(this.engine, this.sim, QUALITY[s.quality] ?? QUALITY.high, this.pal, sch, mood, s.shake, s.flash); }
+  private makeView(mood: keyof typeof MOODS) { const s = store.settings, sch = SCHEMES.find(x => x.id === store.profile.scheme) ?? SCHEMES[0]; this.view?.dispose(); LOOK.real = s.look !== 'wire'; document.body.classList.toggle('real', LOOK.real); this.view = new View(this.engine, this.sim, QUALITY[s.quality] ?? QUALITY.high, this.pal, { ...sch, paint: store.profile.paint }, mood, s.shake, s.flash); }
   // ---------- منو: صحنهٔ زنده
   private buildDemo() {
     this.sim = new Sim({ ...DIFFICULTY.easy, enemies: 0, limited: false }, MISSION.seed); const p = this.sim.player; this.sim.sam.radar.alive = false; demoStart(this.sim); this.sim.director.step = () => {}; this.sim.missiles.length = 0; p.internal = 0; p.missiles = 2; this.makeView(store.profile.mood as keyof typeof MOODS); this.view.mode = 'orbit'; this.demoDir.copy(p.vel).normalize();
@@ -53,7 +54,7 @@ class Game {
   async fly() {
     this.mode = 'loading'; this.input.stop(); this.audio.stopFlight(); this.hud.clear(); this.menus.loading('زمین و مدل‌ها ساخته می‌شوند'); await new Promise(r => setTimeout(r, 40)); const s = store.settings, pr = store.profile;
     this.sim = new Sim(activeDifficulty(pr), MISSION.seed + pr.records.flights * 17, LOADOUTS[this.menus.loadout]); this.makeView(pr.mood as keyof typeof MOODS); this.panel = new Panel(this.sim, this.view, this.pal); this.ctl = new PilotControl(this.input, this.sim, this.view, s); this.view.mode = 'cockpit';
-    this.engine.cockpit.clear(); this.tex?.dispose(); this.tex = new THREE.CanvasTexture(this.panel.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8; this.cockpit = new Cockpit(this.tex, this.view.tgpRT.texture, this.pal.cockpit); this.engine.cockpit.add(this.cockpit.group); this.hud = new Hud($<HTMLCanvasElement>('#hud'), this.pal); this.wire();
+    this.engine.cockpit.clear(); this.tex?.dispose(); this.tex = new THREE.CanvasTexture(this.panel.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8; this.cockpit = new Cockpit(this.tex, this.view.tgpRT.texture, this.pal.cockpit, AIR[pr.mood as keyof typeof AIR]?.expo); this.engine.cockpit.add(this.cockpit.group); this.hud = new Hud($<HTMLCanvasElement>('#hud'), this.pal); this.wire();
     const total = Math.max(1, this.view.preload()); let peak = total; for (let i = 0; i < 600; i++) { const n = this.view.preload(); peak = Math.max(peak, n); this.menus.progress(1 - n / peak); if (!n && i > 3) break; await new Promise(r => setTimeout(r, 16)); }
     this.panel.draw(); this.view.frame(1, 0.016, false); this.view.renderTgp(1); this.engine.render(true);                                      // کامپایل شیدرها پیش از شروع
     this.audio.startFlight(this.sim, this.view); this.menus.hide(); this.endHold = 0; this.slow = 0; this.mode = 'flight'; this.input.start();

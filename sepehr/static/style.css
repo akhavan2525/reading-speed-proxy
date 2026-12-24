@@ -25,3 +25,5 @@ input[type=range] { accent-color: var(--lime); width: 100%; direction: rtl; } in
 .brief .cols { grid-template-columns: 1fr 1.25fr; } .brief .field { grid-template-columns: 6.6em 1fr auto; } .brief .diff .field:has(input) { grid-template-columns: 11em 1fr auto; } .fields .field { grid-template-columns: 15em 1fr auto; }
 .fields.two .field { grid-template-columns: 1fr auto; }
 .brief .seg button { padding-inline: .7em; }
+
+.real .axes { display: none; }
